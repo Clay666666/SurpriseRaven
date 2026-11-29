@@ -43,6 +43,7 @@ opencode.jsonc
 !/tools/toolchain.lock.json
 !/tools/mcp_smoke.py
 !/tools/ritsulib_check.py
+!/tools/package_workshop.py
 !/tools/pck_builder/
 !/tools/pck_builder/**
 !/tools/audio-preview/

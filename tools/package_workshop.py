@@ -1,0 +1,278 @@
+"""Seal a verified local build and its evidence for an existing Steam Workshop item."""
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+import ritsulib_check as checks
+
+ROOT = Path(__file__).resolve().parents[1]
+MOD = "SurpriseRaven"
+ITEM = "3842780794"
+DEPENDENCY = 3747602295
+RUNTIME = "0.6.16"
+GAMES = {"0.111.1": "0.111.0", "0.114.0": "0.114.0"}
+PREVIEWS = {"01-landing.gif", "02-offering.jpg", "03-candles.jpg"}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def hashes(directory):
+    return {p.relative_to(directory).as_posix(): checks.digest(p)
+            for p in sorted(checks.regular_tree(directory)) if p.is_file()}
+
+
+def pck_entries(path):
+    """Read the unencrypted standalone PCK v3 written by the pinned Godot packer."""
+    data = path.read_bytes()
+    require(data[:4] == b"GDPC" and struct.unpack_from("<I", data, 4)[0] == 3,
+            "Expected a Godot PCK v3")
+    flags, base, index = struct.unpack_from("<IQQ", data, 20)
+    require(flags == 2 and 40 <= base < index <= len(data) - 4, "Invalid PCK offsets or flags")
+    count, = struct.unpack_from("<I", data, index)
+    require(count == 31, f"Expected 31 PCK entries, found {count}")
+    cursor = index + 4
+    result = {}
+    for _ in range(count):
+        length, = struct.unpack_from("<I", data, cursor)
+        cursor += 4
+        name = data[cursor:cursor + length].rstrip(b"\0").decode("utf-8")
+        cursor += length
+        offset, size, md5, entry_flags = struct.unpack_from("<QQ16sI", data, cursor)
+        cursor += 36
+        require(name not in result and not entry_flags and 0 < size <= index - base - offset,
+                f"Invalid PCK entry {name}")
+        blob = data[base + offset:base + offset + size]
+        require(hashlib.md5(blob).digest() == md5, f"Invalid PCK checksum for {name}")
+        result[name] = blob
+    require(cursor == len(data), "Unexpected trailing PCK directory data")
+    return result
+
+
+def check_media(content, template, pck_report, manifest):
+    files = pck_entries(content / f"{MOD}.pck")
+    previous = pck_entries(template / "content" / f"{MOD}.pck")
+    spec = checks.read_json(ROOT / "assets/raven/raven-assets.json")
+    prefix = f"{MOD}/raven/"
+    metadata = json.loads(files[prefix + "manifest.json"])
+    media = {entry["target"] for entry in spec["assets"]}
+    declared = {entry["path"]: entry for entry in metadata["assets"]}
+    require(len(media) == len(metadata["assets"]) == 28 and media == declared.keys(),
+            "Media manifest differs from the tracked 28-asset specification")
+    sizes = {"res://" + key: len(data) for key, data in files.items()}
+    report_entries = checks.read_json(pck_report)["entries"]
+    require(len(report_entries) == len(sizes) and
+            {e["path"]: e["size"] for e in report_entries} == sizes, "PCK report differs from pack")
+    inner = json.loads(files["mod_manifest.json"])
+    require(all(inner[key] == manifest[key] for key in ("pck_name", "version", "author", "name", "description")),
+            "Packed manifest differs from the player manifest")
+    require(json.loads(files[prefix + "frontend.json"]) == checks.read_json(ROOT / "assets/raven/raven-frontend.json"),
+            "Frontend config differs from the source checkout")
+    for name in media:
+        blob = files[prefix + name]
+        require(blob == previous[prefix + name] and hashlib.sha256(blob).hexdigest() == declared[name]["sha256"]
+                and len(blob) == declared[name]["size"], f"Media differs from the 0.4.7 payload or manifest: {name}")
+
+
+def read_build(report):
+    build = checks.read_json(report)
+    commit = build["source_commit"]
+    require(re.fullmatch("[0-9a-f]{40}", commit) and build["source_clean"] is True and
+            build["deployed"] is False and build["configuration"] == "Release" and
+            build["baseline_game_version"] == "0.111.0" and build["target_framework"] == "net9.0",
+            "Expected a clean Release BuildOnly result for the 111 baseline")
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+    require(git("rev-parse", "HEAD") == commit and not git("status", "--porcelain"),
+            "Rebuild from the clean source commit before archiving")
+    require(len(build["payloads"]) == 1, "Expected only the main mod in the build")
+    payload = build["payloads"][0]
+    content = Path(payload["Directory"])
+    require(payload["Id"] == MOD and payload["CompileApiTarget"] == "0.111.0" and
+            content.resolve() == (report.parent / "mods" / MOD).resolve(),
+            "Expected the build report from the corresponding staging directory")
+    checks.check_payload(content)
+    require(hashes(content) == payload["Files"], "Payload checksum differs from the build report")
+    manifest = checks.read_json(content / f"{MOD}.json")
+    require(checks.digest(content / f"{MOD}.json") == checks.digest(ROOT / "src" / f"{MOD}.json"),
+            "Source manifest differs from the built manifest")
+    require(re.fullmatch(r"\d+\.\d+\.\d+", manifest["version"]), "Invalid release version")
+    # ECMA-335 serialized AssemblyMetadataAttribute(string key, string value).
+    stamp = b"\x01\x00\x11RavenSourceCommit\x28" + commit.encode("ascii") + b"\x00\x00"
+    require(stamp in (content / f"{MOD}.dll").read_bytes(), "DLL source-commit metadata does not match")
+    return build, content, manifest
+
+
+def check_evidence(folder, payload, version):
+    expected = hashes(payload)
+    dll_hash = expected[f"{MOD}.dll"]
+    states = {}
+    for game, variant in GAMES.items():
+        api_file = folder / f"api-{game}.json"
+        runtime_file = folder / f"runtime-{game}.json"
+        audit_file = folder / f"audit-{game}.json"
+        if game == "0.114.0" and not api_file.exists() and (folder / "beta-missing.json").is_file():
+            require(bool(checks.read_json(folder / "beta-missing.json")), "Expected beta availability evidence")
+            states[game] = "missing game reference"
+            continue
+        api = checks.read_json(api_file)
+        runtime = checks.read_json(runtime_file)
+        audit = checks.read_json(audit_file)
+        refs = {r["name"]: r for r in api["references"]}
+        require(api["mod"]["sha256"] == dll_hash and api["mod"]["name"] == MOD and
+                api["mod"]["version"] == version + ".0", f"Wrong mod in {api_file.name}")
+        require(runtime["game_version"] == game and runtime["compat_target"] == variant and
+                runtime["version"] == RUNTIME and runtime["status"] == "passed" and
+                runtime["main_dll_sha256"] == dll_hash and
+                runtime["main_manifest_sha256"] == expected[f"{MOD}.json"] and
+                runtime["main_pck_sha256"] == expected[f"{MOD}.pck"], f"Wrong runtime/payload in {runtime_file.name}")
+        require(audit["mod_sha256"].lower() == dll_hash and audit["game_version"] == game and
+                audit["game_dll_sha256"].lower() == refs["sts2"]["sha256"].lower() == runtime["game_dll_sha256"].lower(),
+                f"Game or mod hashes differ across reports for {game}")
+        modules = {r["path"].replace("\\", "/"): r["sha256"] for r in runtime["checked_assemblies"]}
+        for branch, names in ((f"compat/{variant}", checks.VARIANT_MODULES), ("shared", checks.SHARED)):
+            for name in names:
+                require(refs[name]["version"] == RUNTIME + ".0" and
+                        refs[name]["sha256"].lower() == modules[f"{branch}/{name}.dll"].lower(),
+                        f"Wrong RitsuLib reference for {game}: {name}")
+        require(api["checked_members"] > 0 and api["checked_types"] > 0, f"Empty ApiCompat report for {game}")
+        states[game] = ("passed" if api["status"] == audit["status"] == "passed" and not api["failures"]
+                        and audit["details"] else "offline review incomplete")
+    return states
+
+
+def workshop_files(template, workspace, content, version, states):
+    require((template / "mod_id.txt").read_text(encoding="utf-8-sig").strip() == ITEM,
+            "Wrong existing Workshop item")
+    previous = checks.read_json(template / "content" / f"{MOD}.json")
+    require(previous["id"] == MOD and previous["version"] == "0.4.7", "Expected the 0.4.7 Workshop workspace")
+    config = checks.read_json(template / "workshop.json")
+    require(config["dependencies"] == [DEPENDENCY] and config["title"] == previous["name"],
+            "Workshop title or dependency differs from the existing item")
+    labels = {"passed": ("离线检查通过", "offline checks passed"),
+              "missing game reference": ("缺游戏引用，待核验", "game reference unavailable, verification pending"),
+              "offline review incomplete": ("离线检查待完成", "offline review incomplete")}
+    zh = "。".join(f"{key} {labels[value][0]}" for key, value in states.items()) + "。待手动游戏验收。"
+    en = ". ".join(f"{key} {labels[value][1]}" for key, value in states.items()) + ". In-game acceptance is pending."
+    for old, new in (("Mod 0.4.7", "Mod " + version), ("0.111.0 / 0.113.1", "0.111.1 / 0.114.0"),
+                     ("RitsuLib 0.6.14", "RitsuLib " + RUNTIME)):
+        require(config["description"].count(old) == 2, f"Missing bilingual 0.4.7 description text: {old}")
+        config["description"] = config["description"].replace(old, new)
+    config["description"] = config["description"].replace("Windows Steam 版 0.111.1 / 0.114.0",
+                                                        "Windows Steam 稳定版 0.111.1")
+    config["description"] = config["description"].replace("Windows (Steam) 0.111.1 / 0.114.0",
+                                                        "Windows (Steam) stable 0.111.1")
+    config["description"] = config["description"].replace("\n\n把遗物", "\n" + zh + "\n\n把遗物", 1)
+    config["description"] = config["description"].replace("\n\nDrag a relic", "\n" + en + "\n\nDrag a relic", 1)
+    require(zh in config["description"] and en in config["description"], "Missing bilingual compatibility status")
+    config["changeNote"] = (f"{version} · 更新至 RitsuLib {RUNTIME}，目标游戏 0.111.1 / 0.114.0。{zh}\n"
+                            f"{version} · Updated to RitsuLib {RUNTIME} for game 0.111.1 / 0.114.0. {en}")
+    workspace.mkdir(parents=True)
+    write_json(workspace / "workshop.json", config)
+    shutil.copyfile(template / "mod_id.txt", workspace / "mod_id.txt")
+    require(set(hashes(template / "previews")) == PREVIEWS, "Existing three Workshop previews required")
+    for image in ["image.png", *["previews/" + name for name in sorted(PREVIEWS)]]:
+        source = template / image
+        require(0 < source.stat().st_size < 1_000_000, f"Invalid Workshop image size: {image}")
+        target = workspace / image
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(source, target)
+    shutil.copytree(content, workspace / "content")
+    require(hashes(content) == hashes(workspace / "content"), "Workshop copy failed checksum validation")
+    return zh, en
+
+
+def player_zip(root, content, version, zh, en):
+    name = f"{MOD}-{version}.zip"
+    notes = f"# 惊喜渡鸦 / SurpriseRaven {version}\n\nWindows Steam · 0.111.1 / 0.114.0 · RitsuLib {RUNTIME}\n\n{zh}\n\n{en}\n"
+    (root / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
+    install_zh = "订阅并启用完整工坊版 RitsuLib，退出游戏，把 ZIP 中的 mods 文件夹复制到游戏目录。通过工坊订阅惊喜渡鸦时只保留一份。"
+    install_en = ("Subscribe to the full RitsuLib Workshop runtime and enable it. Close the game, then copy the mods folder "
+                  "from this ZIP into the game directory. Keep a single copy of SurpriseRaven when using the Workshop.")
+    dependency_url = f"https://steamcommunity.com/sharedfiles/filedetails/?id={DEPENDENCY}"
+    entries = {"README.md": (notes + "\n" + install_zh + "\n\n" + dependency_url + "\n").encode(),
+               "README_en.md": (notes + "\n" + install_en + "\n\n" + dependency_url + "\n").encode(),
+               "RELEASE_NOTES.md": (root / "RELEASE_NOTES.md").read_bytes(),
+               **{doc: (ROOT / doc).read_bytes() for doc in ["LICENSE", "THIRD_PARTY_NOTICES.md"]},
+               **{f"mods/{MOD}/{f.name}": f.read_bytes() for f in content.iterdir()}}
+    with zipfile.ZipFile(root / name, "x") as archive:
+        for entry, data in sorted(entries.items()):
+            info = zipfile.ZipInfo(entry)
+            archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+    with zipfile.ZipFile(root / name) as archive:
+        require(sorted(archive.namelist()) == sorted(entries) and
+                all(archive.read(path) == data for path, data in entries.items()), "Player ZIP verification failed")
+
+
+def archive(build_report, template, dist, evidence, subscription):
+    build, content, manifest = read_build(build_report)
+    version = manifest["version"]
+    destination = dist / version / build["source_commit"]
+    inputs = (template, subscription, evidence, build_report.parent)
+    for folder in inputs:
+        require(not dist.is_relative_to(folder) and not folder.is_relative_to(destination),
+                "Output must be separate from build, evidence and Workshop inputs")
+    before = {"workshop": hashes(template), "subscription": hashes(subscription)}
+    require(hashes(template / "content") == before["subscription"],
+            "0.4.7 installed Workshop content differs from the stored workspace")
+    pck_report = build_report.parent / f"{MOD}-pck-report.json"
+    check_media(content, template, pck_report, manifest)
+    states = check_evidence(evidence, content, version)
+    status = "offline-ready" if all(s == "passed" for s in states.values()) else "blocked-candidate"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".package-", dir=destination.parent) as temporary:
+        staging = Path(temporary) / "candidate"
+        zh, en = workshop_files(template, staging / "workshop", content, version, states)
+        player_zip(staging, content, version, zh, en)
+        reports = staging / "verification"
+        evidence_hashes = hashes(evidence)
+        require(evidence_hashes and all(Path(k).suffix.lower() in {".md", ".json", ".txt", ".log"} for k in evidence_hashes),
+                "Evidence directory must contain only offline reports")
+        shutil.copytree(evidence, reports / "offline")
+        require(hashes(reports / "offline") == evidence_hashes, "Evidence changed during packaging")
+        shutil.copyfile(build_report, reports / "build-result.json")
+        shutil.copyfile(pck_report, reports / "pck-report.json")
+        require(checks.read_json(reports / "build-result.json") == build and
+                hashes(staging / "workshop" / "content") == build["payloads"][0]["Files"] == hashes(content),
+                "Staged build changed while archiving")
+        after = {"workshop": hashes(template), "subscription": hashes(subscription)}
+        require(before == after, "Existing Workshop files changed during packaging")
+        write_json(reports / "protected-inputs.json", {"before": before, "after": after})
+        write_json(reports / "status.json", {"status": status, "source_commit": build["source_commit"],
+                   "version": version, "targets": states, "runtime": "untested", "gui": "untested",
+                   "payload_sha256": hashes(content)})
+        sums = hashes(staging)
+        (staging / "SHA256SUMS.txt").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()),
+                                            encoding="utf-8", newline="\n")
+        if destination.exists():
+            require(hashes(destination) == hashes(staging), f"Refusing to overwrite a different archive: {destination}")
+        else:
+            staging.rename(destination)
+    return destination, status
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for flag in ("build", "template", "dist", "evidence", "subscription"):
+        parser.add_argument("--" + flag, type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        result, state = archive(*(checks.safe_path(p).resolve() for p in
+                                  (args.build, args.template, args.dist, args.evidence, args.subscription)))
+        print(f"{state}  {result}")
+    except (ValueError, OSError, KeyError, struct.error, subprocess.CalledProcessError) as error:
+        sys.exit(f"Packaging failed: {error}")
