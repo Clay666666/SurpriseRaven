@@ -35,7 +35,7 @@ public static partial class RavenHeadlessTestsHooks
         for (int i = 0; i < legacyStreams.Length; i++)
             for (int n = 0; n <= i; n++) legacyStreams[i].NextUnsignedLong();
 
-        // RitsuLib 0.6.14 exposes its normal save serializer through this internal registry.
+        // RitsuLib exposes its normal save serializer through this internal registry.
         var registry = typeof(RunSavedDataStore).Assembly.GetType("STS2RitsuLib.RunData.RunSavedDataRegistry", throwOnError: true)!;
         var export = registry.GetMethod("BuildPayload") ?? throw new MissingMethodException(registry.FullName, "BuildPayload");
         var import = registry.GetMethod("ImportPayloadIntoRun") ?? throw new MissingMethodException(registry.FullName, "ImportPayloadIntoRun");

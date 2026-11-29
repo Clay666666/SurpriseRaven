@@ -10,9 +10,9 @@
       },
       "STS2.RitsuLib.Compat.0.111.0": {
         "type": "Direct",
-        "requested": "[0.6.14, 0.6.14]",
-        "resolved": "0.6.14",
-        "contentHash": "1vGFmsyaFLVKJBYLzlEQzguGmLvO2i3cIQjXHUn8HWHBYjArqQOZ6VOebraUwVzpqLgMz6EtS4NPW8rQ+u8zRw==",
+        "requested": "[0.6.16, 0.6.16]",
+        "resolved": "0.6.16",
+        "contentHash": "h39M0oosOgArlQ30AZKGZt3jn+e1evsEAs7KRwQBzxt+J1jjrwfdyym4hWInC8gtDxo6p8Zp/9iFzVC1RXwyYg==",
         "dependencies": {
           "GodotSharp": "4.5.1"
         }

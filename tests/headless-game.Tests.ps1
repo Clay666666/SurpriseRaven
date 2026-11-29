@@ -48,32 +48,32 @@ Assert-Test ($info.EnvironmentVariables['APPDATA'] -eq $isolated.APPDATA -and $e
 Assert-Test ($info.EnvironmentVariables['STS2_SURPRISE_RAVEN_HEADLESS_TEST'] -eq '1') 'The test probe must be enabled only for the child.'
 Assert-Test ($info.EnvironmentVariables['STS2_SURPRISE_RAVEN_TEST_ROOT'] -eq $mirror) 'The probe must receive the expected isolation root.'
 
-$probe = @{ status = 'passed'; mod_id = 'SurpriseRaven'; display_server = 'headless'; ritsulib_version = '0.6.14.0'; data_directory = Join-Path $isolated.APPDATA 'SlayTheSpire2'; cache_directory = $isolated.LOCALAPPDATA }
+$probe = @{ status = 'passed'; mod_id = 'SurpriseRaven'; display_server = 'headless'; ritsulib_version = '0.6.16.0'; data_directory = Join-Path $isolated.APPDATA 'SlayTheSpire2'; cache_directory = $isolated.LOCALAPPDATA }
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-$runtimeEvidence = @{ status = 'passed'; version = '0.6.14'; game_version = '0.111.0'; compat_target = '0.111.0' }
+$runtimeEvidence = @{ status = 'passed'; version = '0.6.16'; game_version = '0.111.1'; compat_target = '0.111.0' }
 $displayName = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'src\SurpriseRaven.json') -Raw -Encoding UTF8 | ConvertFrom-Json).name
 $initializationLog = "Finished mod initialization for 'RitsuLib' (STS2-RitsuLib).`nFinished mod initialization for '$displayName' (SurpriseRaven).`nRITSULIB_HEADLESS_PROBE_OK`nRAVEN_HEADLESS_TESTS_OK"
-$successLog = "[RitsuLib.Loader] Host=v0.111.0; runtime=0.111.0.`n" + $initializationLog
+$successLog = "[RitsuLib.Loader] Host=v0.111.1; runtime=0.111.0.`n" + $initializationLog
 Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence | Out-Null
 Expect-Failure { Assert-HeadlessResult $successLog.Replace('(SurpriseRaven)', '(Sts2ModScaffold)') 0 $mirror $runtimeEvidence } 'Initialization of the retired Mod ID must not qualify the new release.'
 Expect-Failure { Assert-HeadlessResult $successLog.Replace('RAVEN_HEADLESS_TESTS_OK', '') 0 $mirror $runtimeEvidence } 'Missing gameplay checks must fail.'
 Expect-Failure { Assert-HeadlessResult $successLog 1 $mirror $runtimeEvidence } 'A nonzero exit must fail even when markers exist.'
 Expect-Failure { Assert-HeadlessResult 'RITSULIB_HEADLESS_PROBE_OK' 0 $mirror $runtimeEvidence } 'A marker without initialization records must fail.'
 Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $null } 'Missing preflight evidence must fail.'
-$runtimeEvidence.game_version = '0.113.1'
-$runtimeEvidence.compat_target = '0.113.0'
-Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A previous host/runtime log must not pass the 113 check.'
-$successLog = "[RitsuLib.Loader] Host=v0.113.1; runtime=0.113.0.`n" + $initializationLog
+$runtimeEvidence.game_version = '0.114.0'
+$runtimeEvidence.compat_target = '0.114.0'
+Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A previous host/runtime log must not pass the beta check.'
+$successLog = "[RitsuLib.Loader] Host=v0.114.0; runtime=0.114.0.`n" + $initializationLog
 Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence | Out-Null
-Expect-Failure { Assert-HeadlessResult $successLog.Replace('runtime=0.113.0', 'runtime=0.111.0') 0 $mirror $runtimeEvidence } 'A wrong compatibility runtime must fail even with the correct library version.'
-$probe.ritsulib_version = '0.6.13.0'
-Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'Loaded 0.6.13 must fail even with a successful 0.6.14 preflight.'
+Expect-Failure { Assert-HeadlessResult $successLog.Replace('runtime=0.114.0', 'runtime=0.111.0') 0 $mirror $runtimeEvidence } 'A wrong compatibility runtime must fail even with the correct library version.'
 $probe.ritsulib_version = '0.6.14.0'
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-$runtimeEvidence.version = '0.6.13'
-Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A 0.6.13 preflight must fail even when the probe loaded 0.6.14.'
+Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'Loaded 0.6.14 must fail even with a successful 0.6.16 preflight.'
+$probe.ritsulib_version = '0.6.16.0'
+Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
 $runtimeEvidence.version = '0.6.14'
+Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A 0.6.14 preflight must fail even when the probe loaded 0.6.16.'
+$runtimeEvidence.version = '0.6.16'
 Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence | Out-Null
 $probe.display_server = 'windows'
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe

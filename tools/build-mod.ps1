@@ -138,7 +138,7 @@ function Assert-PckReport([string]$AssetRoot, [string]$ReportPath) {
 }
 
 function Update-GameReferenceCache($Game) {
-    $referenceDir = Assert-ChildPath (Join-Path $projectRoot "references\$($Game.ApiTarget)") $projectRoot
+    $referenceDir = Assert-ChildPath (Join-Path $projectRoot "references\$($Game.Version)") $projectRoot
     if (Test-Path -LiteralPath $referenceDir) { Assert-NoReparseTree $referenceDir }
     New-Item -ItemType Directory -Path $referenceDir -Force | Out-Null
     foreach ($assembly in $Game.ReferenceHashes.Keys) {
@@ -146,7 +146,7 @@ function Update-GameReferenceCache($Game) {
         if (-not (Test-Path -LiteralPath $destination) -or
             (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Game.ReferenceHashes[$assembly]) {
             Copy-Item -LiteralPath (Join-Path $Game.DataDirectory $assembly) -Destination $destination -Force
-            Write-Host "Refreshed game reference: $($Game.ApiTarget)/$assembly"
+            Write-Host "Refreshed game reference: $($Game.Version)/$assembly"
         }
         if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Game.ReferenceHashes[$assembly]) {
             throw "Game reference changed during copy: $assembly. Retry after the game update has finished."
@@ -286,6 +286,7 @@ try {
     }
     if (-not $GameDir) { throw 'Game directory is required. Pass -GameDir or set GAME_DIR in the local .env file.' }
     $targetGame = Read-SupportedGame $GameDir
+    if ($IncludeControlMods) { Assert-ControlModTarget $targetGame }
     $baselineGame = Resolve-BaselineGame $BaselineGameDir $targetGame
     $GameDir = $targetGame.Directory
     $BaselineGameDir = $baselineGame.Directory
@@ -342,10 +343,10 @@ try {
             $compileApi = if ($spec.Id -eq $mainSpec.Id) { $baselineGame.ApiTarget } else { $targetGame.ApiTarget }
             $compileGame = if ($spec.Id -eq $mainSpec.Id) { $baselineGame.Directory } else { $GameDir }
             $compileReferences = if ($spec.Id -eq $mainSpec.Id) { $baselineReferenceDir } else { $targetReferenceDir }
-            $output = Join-Path $runRoot "build\$($targetGame.ApiTarget)\$($spec.Id)"
+            $output = Join-Path $runRoot "build\$($targetGame.Version)\$($spec.Id)"
             # A trailing backslash escapes the closing native-argument quote in
             # Windows PowerShell 5.1 when the checkout path contains spaces.
-            $intermediate = (Join-Path $runRoot "obj\$($targetGame.ApiTarget)\$($spec.Id)").Replace('\', '/') + '/'
+            $intermediate = (Join-Path $runRoot "obj\$($targetGame.Version)\$($spec.Id)").Replace('\', '/') + '/'
             New-Item -ItemType Directory -Path $output -Force | Out-Null
             $buildArgs = @('build', $spec.Project, '--configuration', $Configuration, '--output', $output, '--nologo',
                 "-p:STS2GameDir=$compileGame", "-p:GameDir=$GameDir", "-p:Sts2ApiTarget=$compileApi",

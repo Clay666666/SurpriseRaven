@@ -97,7 +97,9 @@ function Assert-VerifiedBuild($Build, [string]$Index, $Game, [string]$ModId, [st
     $pairs = Get-Content -LiteralPath $Index -Raw -Encoding UTF8 | ConvertFrom-Json
     $assemblyVersion = [Version](($Version -split '[-+]', 2)[0])
     if ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [Version]::new($assemblyVersion.Major, $assemblyVersion.Minor, $assemblyVersion.Build, 0) }
-    foreach ($release in @('0.111.0', '0.113.1')) {
+    $releaseTargets = [ordered]@{ '0.111.1' = '0.111.0'; '0.114.0' = '0.114.0' }
+    if (-not $releaseTargets.Contains($Game.Version)) { throw 'Verified deployment requires a current release target.' }
+    foreach ($release in $releaseTargets.Keys) {
         $pair = @($pairs | Where-Object Version -eq $release)
         if ($pair.Count -ne 1 -or $pair[0].Directory -notmatch '^\d{8}-\d{6}-\d{3}$') {
             throw "Expected one headless report for $release."
@@ -107,6 +109,9 @@ function Assert-VerifiedBuild($Build, [string]$Index, $Game, [string]$ModId, [st
         $headless = Get-Content -LiteralPath (Join-Path $path 'headless\headless-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
         if ($environment.status -ne 'passed' -or $headless.status -ne 'passed' -or $headless.exit_code -ne 0 -or
             $headless.probe.display_server -ne 'headless' -or $headless.ritsulib.game_version -ne $release -or
+            $headless.ritsulib.status -ne 'passed' -or $headless.ritsulib.compat_target -ne $releaseTargets[$release] -or
+            $headless.ritsulib.version -ne '0.6.16' -or $headless.probe.ritsulib_version -ne '0.6.16.0' -or
+            ($release -eq $Game.Version -and $headless.ritsulib.game_dll_sha256 -ne $Game.ReferenceHashes['sts2.dll']) -or
             $headless.probe.mod_version -ne $assemblyVersion.ToString() -or
             ($Version -match '[-+]' -and (!$headless.probe.PSObject.Properties['release_version'] -or $headless.probe.release_version -cne $Version)) -or
             $headless.probe.source_commit -ne $Build.source_commit -or

@@ -7,8 +7,10 @@ function Read-SupportedGame([string]$Directory) {
     $version = ([string]$release.version) -replace '^v', ''
     $apiTarget = switch ($version) {
         '0.111.0' { '0.111.0' }
+        '0.111.1' { '0.111.0' }
         '0.113.1' { '0.113.0' }
-        default { throw "Unsupported game version '$version'; supported releases are 0.111.0 and 0.113.1." }
+        '0.114.0' { '0.114.0' }
+        default { throw "Unsupported game version '$version'; recognized releases are 0.111.0, 0.111.1, 0.113.1 and 0.114.0." }
     }
     $dataDirectory = Join-Path $directoryPath 'data_sts2_windows_x86_64'
     $runtimePath = Join-Path $dataDirectory 'sts2.runtimeconfig.json'
@@ -32,7 +34,7 @@ function Resolve-BaselineGame([string]$Directory, $TargetGame) {
     if (-not $Directory) { throw 'The 0.111.0 compile baseline is required. Pass -BaselineGameDir or set BASELINE_GAME_DIR in the local .env file.' }
     $baseline = Read-SupportedGame $Directory
     if ($baseline.Version -ne '0.111.0') { throw "Compile baseline must be game 0.111.0; found $($baseline.Version)." }
-    if ($TargetGame.ApiTarget -eq $baseline.ApiTarget) {
+    if ($TargetGame.Version -eq $baseline.Version) {
         foreach ($assembly in $baseline.ReferenceHashes.Keys) {
             if ($TargetGame.ReferenceHashes[$assembly] -ne $baseline.ReferenceHashes[$assembly]) {
                 throw "Target and baseline 0.111.0 references differ: $assembly. Select a matching baseline."
@@ -40,4 +42,10 @@ function Resolve-BaselineGame([string]$Directory, $TargetGame) {
         }
     }
     return $baseline
+}
+
+function Assert-ControlModTarget($Game) {
+    if ($Game.Version -notin @('0.111.0', '0.113.1')) {
+        throw "Control Mods are only supported on game 0.111.0 and 0.113.1. Omit -IncludeControlMods for game $($Game.Version)."
+    }
 }

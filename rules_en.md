@@ -4,7 +4,7 @@
 
 ## Current test policy
 
-Game GUI testing is prohibited, including hidden or minimized game windows. Use the isolated `-HeadlessGame` verifier only; never fall back to a Steam GUI launch. RitsuLib 0.6.14 integration and locked dependency restore are active. The shared main DLL compiles against game 111 and is verified on 111/113; the Raven 2D frontend is integrated. Framework registration and headless diagnostics may be maintained in the initializer.
+Game GUI testing is prohibited, including hidden or minimized game windows. Game headless tests require explicit user direction in the current task and the isolated `-HeadlessGame` verifier; never fall back to a Steam GUI launch. RitsuLib 0.6.16 integration and locked dependency restore are active. The shared main DLL compiles against game 111 and targets releases 0.111.1 and 0.114.0; the Raven 2D frontend is integrated. Framework registration and headless diagnostics may be maintained in the initializer.
 
 ## Project Structure
 

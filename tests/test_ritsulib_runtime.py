@@ -28,13 +28,13 @@ class RuntimeValidationTests(unittest.TestCase):
         self.game = self.root / "game"
         self.runtime = self.root / "runtime"
         self.payload = self.root / "payload"
-        write_json(self.game / "release_info.json", {"version": "v0.111.0"})
+        write_json(self.game / "release_info.json", {"version": "v0.111.1"})
         write_json(self.game / "data_sts2_windows_x86_64/sts2.runtimeconfig.json",
                    {"runtimeOptions": {"tfm": "net9.0"}})
         self.game_dll = self.game / "data_sts2_windows_x86_64/sts2.dll"
         self.game_dll.write_bytes(b"MZgame111")
         write_json(self.runtime / "mod_manifest.json",
-                   {"id": "STS2-RitsuLib", "version": "0.6.14", "has_dll": True})
+                   {"id": "STS2-RitsuLib", "version": "0.6.16", "has_dll": True})
         (self.runtime / "STS2-RitsuLib.dll").write_bytes(b"MZloader")
         self.variant_manifest = {"schema": 2, "shared": [], "variants": []}
         for name in sorted(checker.SHARED):
@@ -72,28 +72,30 @@ class RuntimeValidationTests(unittest.TestCase):
         result = checker.validate(self.runtime, self.game, self.payload)
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["runtime_directory"], str(self.runtime))
-        self.assertEqual(len(result["checked_assemblies"]), 9)
+        self.assertEqual(len(result["checked_assemblies"]), 11)
         self.assertEqual(result["assets_entries"], 1)
         self.assertEqual(result["mod_id"], checker.MOD_ID)
         self.assertEqual(result["main_manifest_sha256"],
                          hashlib.sha256((self.payload / f"{checker.MOD_ID}.json").read_bytes()).hexdigest())
-        self.assertEqual(result["game_version"], "0.111.0")
+        self.assertEqual(result["game_version"], "0.111.1")
         self.assertEqual(result["compat_target"], "0.111.0")
-        self.assertEqual(result["version"], "0.6.14")
+        self.assertEqual(result["version"], "0.6.16")
         self.assertEqual(result["game_dll_sha256"], hashlib.sha256(b"MZgame111").hexdigest())
 
-    def test_113_patch_version_uses_113_api_with_same_payload(self):
+    def test_other_recognized_hosts_use_their_own_references_with_the_same_payload(self):
         baseline = checker.validate(self.runtime, self.game, self.payload)
-        write_json(self.game / "release_info.json", {"version": "v0.113.1", "commit": "new-game"})
-        self.game_dll.write_bytes(b"MZgame113")
-        result = checker.validate(self.runtime, self.game, self.payload)
-        self.assertEqual(result["game_version"], "0.113.1")
-        self.assertEqual(result["game_api"], "0.113.1")
-        self.assertEqual(result["compat_target"], "0.113.0")
-        self.assertEqual(result["game_release"]["commit"], "new-game")
-        self.assertNotEqual(result["game_dll_sha256"], baseline["game_dll_sha256"])
-        self.assertEqual(result["main_dll_sha256"], baseline["main_dll_sha256"])
-        self.assertEqual(result["main_pck_sha256"], baseline["main_pck_sha256"])
+        for release, variant in [("0.114.0", "0.114.0"), ("0.113.1", "0.113.0"), ("0.111.0", "0.111.0")]:
+            with self.subTest(release=release):
+                write_json(self.game / "release_info.json", {"version": f"v{release}", "commit": "new-game"})
+                self.game_dll.write_bytes(f"MZgame{release}".encode())
+                result = checker.validate(self.runtime, self.game, self.payload)
+                self.assertEqual(result["game_version"], release)
+                self.assertEqual(result["game_api"], release)
+                self.assertEqual(result["compat_target"], variant)
+                self.assertEqual(result["game_release"]["commit"], "new-game")
+                self.assertNotEqual(result["game_dll_sha256"], baseline["game_dll_sha256"])
+                self.assertEqual(result["main_dll_sha256"], baseline["main_dll_sha256"])
+                self.assertEqual(result["main_pck_sha256"], baseline["main_pck_sha256"])
 
     def test_missing_module_rejected(self):
         (self.runtime / "compat/0.111.0/STS2-RitsuLib.Runtime.dll").unlink()
@@ -101,12 +103,12 @@ class RuntimeValidationTests(unittest.TestCase):
             checker.validate(self.runtime, self.game)
 
     def test_runtime_version_mismatch(self):
-        write_json(self.runtime / "mod_manifest.json", {"id": "STS2-RitsuLib", "version": "0.6.13"})
+        write_json(self.runtime / "mod_manifest.json", {"id": "STS2-RitsuLib", "version": "0.6.14"})
         with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib"):
             checker.validate(self.runtime, self.game)
 
     def test_game_version_mismatch(self):
-        for unsupported in ("v0.112.0", "v0.113.0", "v0.113.2", "v0.114.0", ""):
+        for unsupported in ("v0.112.0", "v0.113.0", "v0.113.2", "v0.114.1", ""):
             with self.subTest(version=unsupported):
                 write_json(self.game / "release_info.json", {"version": unsupported})
                 with self.assertRaisesRegex(checker.ValidationError, "targets games"):
@@ -120,15 +122,15 @@ class RuntimeValidationTests(unittest.TestCase):
     def test_missing_or_duplicate_variant_rejected(self):
         self.variant_manifest["variants"][-1] = self.variant_manifest["variants"][0]
         self.save_variants()
-        with self.assertRaisesRegex(checker.ValidationError, "three compatibility variants"):
+        with self.assertRaisesRegex(checker.ValidationError, "four compatibility variants"):
             checker.validate(self.runtime, self.game)
 
-    def test_113_missing_variant_never_falls_back_to_111(self):
-        write_json(self.game / "release_info.json", {"version": "v0.113.1"})
+    def test_beta_missing_variant_never_falls_back_to_113(self):
+        write_json(self.game / "release_info.json", {"version": "v0.114.0"})
         self.variant_manifest["variants"] = [branch for branch in self.variant_manifest["variants"]
-                                             if branch["compatTarget"] != "0.113.0"]
+                                             if branch["compatTarget"] != "0.114.0"]
         self.save_variants()
-        with self.assertRaisesRegex(checker.ValidationError, "three compatibility variants"):
+        with self.assertRaisesRegex(checker.ValidationError, "four compatibility variants"):
             checker.validate(self.runtime, self.game)
 
     def test_113_missing_module_rejected(self):
@@ -201,31 +203,31 @@ class RuntimeValidationTests(unittest.TestCase):
         completed, report = self.run_cli()
         self.assertEqual(completed.returncode, 1)
         self.assertEqual(report["status"], "failed")
-        self.assertEqual(report["game_version"], "0.111.0")
-        self.assertEqual(report["version"], "0.6.14")
+        self.assertEqual(report["game_version"], "0.111.1")
+        self.assertEqual(report["version"], "0.6.16")
         self.assertIn("error", report)
 
     def test_cli_unknown_game_retains_observed_versions_and_hash(self):
-        write_json(self.game / "release_info.json", {"version": "v0.114.0", "commit": "future-game"})
+        write_json(self.game / "release_info.json", {"version": "v0.114.1", "commit": "future-game"})
         completed, report = self.run_cli()
         self.assertEqual(completed.returncode, 1)
-        self.assertEqual(report["game_version"], "0.114.0")
-        self.assertEqual(report["game_api"], "0.114.0")
+        self.assertEqual(report["game_version"], "0.114.1")
+        self.assertEqual(report["game_api"], "0.114.1")
         self.assertEqual(report["game_release"]["commit"], "future-game")
         self.assertIsNone(report["compat_target"])
-        self.assertEqual(report["version"], "0.6.14")
+        self.assertEqual(report["version"], "0.6.16")
         self.assertEqual(report["game_dll_sha256"], hashlib.sha256(b"MZgame111").hexdigest())
 
     def test_cli_old_ritsulib_retains_actual_not_expected_version(self):
-        write_json(self.game / "release_info.json", {"version": "v0.113.1"})
+        write_json(self.game / "release_info.json", {"version": "v0.114.0"})
         write_json(self.runtime / "mod_manifest.json",
-                   {"id": "STS2-RitsuLib", "version": "0.6.13", "has_dll": True})
+                   {"id": "STS2-RitsuLib", "version": "0.6.14", "has_dll": True})
         completed, report = self.run_cli()
         self.assertEqual(completed.returncode, 1)
-        self.assertEqual(report["version"], "0.6.13")
-        self.assertEqual(report["expected_version"], "0.6.14")
-        self.assertEqual(report["game_version"], "0.113.1")
-        self.assertEqual(report["compat_target"], "0.113.0")
+        self.assertEqual(report["version"], "0.6.14")
+        self.assertEqual(report["expected_version"], "0.6.16")
+        self.assertEqual(report["game_version"], "0.114.0")
+        self.assertEqual(report["compat_target"], "0.114.0")
 
     def run_cli(self):
         report = self.root / "output/report.json"

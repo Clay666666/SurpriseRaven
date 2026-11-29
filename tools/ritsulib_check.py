@@ -1,4 +1,4 @@
-"""Offline RitsuLib 0.6.14 runtime and main-Mod payload validation.
+"""Offline RitsuLib 0.6.16 runtime and main-Mod payload validation.
 
 This module only reads the selected runtime/game/payload. It never loads a DLL,
 extracts assets, starts a game process, or modifies the installed runtime.
@@ -16,12 +16,15 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-VERSION = "0.6.14"
-GAME_COMPAT_TARGETS = {"0.111.0": "0.111.0", "0.113.1": "0.113.0"}
+VERSION = "0.6.16"
+GAME_COMPAT_TARGETS = {
+    "0.111.0": "0.111.0", "0.111.1": "0.111.0",
+    "0.113.1": "0.113.0", "0.114.0": "0.114.0",
+}
 MOD_ID = "SurpriseRaven"
 SHARED = {"STS2-RitsuLib.Shared", "STS2-RitsuLib.Ui", "STS2-RitsuLib.Settings"}
 VARIANT_MODULES = {"STS2-RitsuLib.Runtime", "STS2-RitsuLib"}
-VARIANTS = {"0.107.1", "0.111.0", "0.113.0"}
+VARIANTS = {"0.107.1", "0.111.0", "0.113.0", "0.114.0"}
 
 
 class ValidationError(ValueError):
@@ -198,7 +201,7 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
     if (not isinstance(branches, list) or any(not isinstance(item, dict) for item in branches)
             or len(branches) != len(VARIANTS)
             or {item.get("compatTarget") for item in branches} != VARIANTS):
-        raise ValidationError("The locked RitsuLib runtime must contain all three compatibility variants")
+        raise ValidationError("The locked RitsuLib runtime must contain all four compatibility variants")
     for branch in branches:
         target = branch["compatTarget"]
         files = branch.get("files", [])
@@ -206,9 +209,9 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
                 or len(files) != 2 or {item.get("assembly") for item in files} != VARIANT_MODULES):
             raise ValidationError(f"Invalid module set for compatibility variant {target}")
         checked.extend(check_assembly(runtime, f"compat/{target}", item) for item in files)
-    selected = require_file(runtime, f"compat/{compat_target}/compat-target.txt")
-    if selected.read_text(encoding="utf-8-sig").strip() != compat_target:
-        raise ValidationError("Selected RitsuLib compatibility target does not match the game")
+        marker = require_file(runtime, f"compat/{target}/compat-target.txt")
+        if marker.read_text(encoding="utf-8-sig").strip() != target:
+            raise ValidationError(f"RitsuLib compatibility target does not match its directory: {target}")
     assets = require_file(runtime, "assets.zip")
     report.update({
         "loader_sha256": digest(loader), "variant_manifest_sha256": digest(variants_manifest),

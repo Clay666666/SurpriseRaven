@@ -10,11 +10,13 @@ The previous audio update restores the lamp after a reload and includes louder c
 
 SurpriseRaven adds a relic exchange to single-player *Slay the Spire 2*. When you obtain a qualifying relic, a raven offers you a chance to gamble a relic you already own. It might bring back a better one, or swallow your offering.
 
-**Download 0.4.7**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
+**Local candidate 0.4.8** targets stable 0.111.1 and public-beta 0.114.0 with RitsuLib 0.6.16. The accompanying verification reports record the checks completed for each version.
 
-## Installation and upgrades
+**Previous public download (0.4.7)**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
 
-1. Use the Windows Steam edition of *Slay the Spire 2*, version **0.111.0 or 0.113.1**. Both use the same ZIP. Subscribe to the full **RitsuLib 0.6.14** Workshop package, let Steam finish downloading it, and enable it. [RitsuLib on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
+## Installing or upgrading to 0.4.8
+
+1. Use the Windows Steam edition of *Slay the Spire 2*, stable version **0.111.1**. Verification on public-beta 0.114.0 is pending. Subscribe to the full **RitsuLib 0.6.16** Workshop package, let Steam finish downloading it, and enable it. [RitsuLib on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
 2. Close the game. In your Steam library, right-click the game and choose **Manage → Browse local files**. If you previously installed the Raven Lamp development build, move its `mods/Sts2ModScaffold/` folder out of `mods` before installing this version. You can keep the old folder as a backup. Ongoing single-player runs use the same saved Raven progress.
 3. Extract the `mods` folder from the player ZIP into the game's installation directory and merge the folders. Check the layout below. GitHub's separate **Source code** archives are for developers.
 4. Start the game through Steam with mods enabled. Check that both RitsuLib and SurpriseRaven are enabled, then start or continue a single-player run. The in-game Raven interface is in Simplified Chinese.
@@ -39,9 +41,9 @@ Slay the Spire 2/
 
 | Symptom | What to check |
 | --- | --- |
-| The ZIP contains source code with no DLL or PCK | Download and extract the [SurpriseRaven-0.4.7.zip player package](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) from the release's Assets section. |
+| The ZIP contains source code with no DLL or PCK | Extract the SurpriseRaven-0.4.8.zip player package from the local archive. |
 | SurpriseRaven is missing from the mod list | Look for `mods/SurpriseRaven/SurpriseRaven.json`. The DLL and PCK belong beside it. Move the folder up if extraction added another `mods` folder or ZIP-name folder. |
-| Missing dependency or startup error | Check the game version and that the full RitsuLib 0.6.14 Workshop package is installed and enabled. Its manifest ID is `STS2-RitsuLib`. On upgrades, check that the old development folder was moved out. |
+| Missing dependency or startup error | Check the game version and that the full RitsuLib 0.6.16 Workshop package is installed and enabled. Its manifest ID is `STS2-RitsuLib`. On upgrades, check that the old development folder was moved out. |
 | The lamp didn't open | Check the relic tier and finish the current combat or reward selection in single-player. For diagnostics, search for `Hooks active` and `[Raven]` in `logs/mod_log.txt` under the game's user data directory. The engine log is `logs/godot.log` in the same location. |
 
 ## Development and credits

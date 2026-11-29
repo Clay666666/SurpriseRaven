@@ -292,19 +292,33 @@ function Copy-Item {
     Assert-True ($dualBuild.game_version -eq '0.113.1' -and $dualBuild.api_target -eq '0.113.0') 'Release and API versions must be mapped separately.'
     Assert-True ($dualBuild.baseline_game_version -eq '0.111.0' -and $dualBuild.baseline_reference_sha256.'sts2.dll' -eq $baselineHash) 'Report must retain the exact 111 compile baseline.'
     Assert-True ((Get-FileHash -LiteralPath (Join-Path $fixtureRoot 'references\0.111.0\sts2.dll')).Hash -eq $baselineHash) '113 reference refresh must preserve the 111 baseline cache.'
-    Assert-True ((Get-FileHash -LiteralPath (Join-Path $fixtureRoot 'references\0.113.0\sts2.dll')).Hash -eq $dualBuild.reference_sha256.'sts2.dll') 'Target references must have their own cache.'
+    Assert-True ((Get-FileHash -LiteralPath (Join-Path $fixtureRoot 'references\0.113.1\sts2.dll')).Hash -eq $dualBuild.reference_sha256.'sts2.dll') 'Target references must have their own release cache.'
     foreach ($payload in $dualBuild.payloads) {
         $expectedApi = if ($payload.Id -eq 'SurpriseRaven') { '0.111.0' } else { '0.113.0' }
-        $argumentsFile = Join-Path $fixtureRoot "artifacts\staging\$($dualBuild.run_id)\build\0.113.0\$($payload.Id)\build-arguments.txt"
+        $argumentsFile = Join-Path $fixtureRoot "artifacts\staging\$($dualBuild.run_id)\build\0.113.1\$($payload.Id)\build-arguments.txt"
         $actualArguments = @(Get-Content -LiteralPath $argumentsFile)
         Assert-True ($payload.CompileApiTarget -eq $expectedApi -and $actualArguments -contains "-p:Sts2ApiTarget=$expectedApi") "Wrong compile API for $($payload.Id)."
-        Assert-True (@($actualArguments | Where-Object { $_ -like '-p:BaseIntermediateOutputPath=*/obj/0.113.0/*/' }).Count -eq 1) "Intermediate output must be isolated for $($payload.Id)."
+        Assert-True (@($actualArguments | Where-Object { $_ -like '-p:BaseIntermediateOutputPath=*/obj/0.113.1/*/' }).Count -eq 1) "Intermediate output must be isolated for $($payload.Id)."
         if ($payload.Id -eq 'SurpriseRaven') {
             Assert-True ($actualArguments -contains '-p:RestoreLockedMode=true') 'Normal main builds must retain locked restore.'
             Assert-True ($actualArguments -contains "-p:STS2GameDataDir=$($dualBuild.baseline_reference_directory)") 'Main build must receive only baseline game references.'
         }
     }
-    Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = 'v0.114.0' }
+    foreach ($release in @('0.111.1', '0.114.0')) {
+        Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = "v$release" }
+        Set-Content -LiteralPath (Join-Path $dataRoot 'sts2.dll') -Value "$release game reference"
+        $targetHash = (Get-FileHash -LiteralPath (Join-Path $dataRoot 'sts2.dll')).Hash
+        Run-Build -Extra @('-BuildOnly') | Out-Null
+        $report = Get-Content -LiteralPath (Join-Path $fixtureRoot 'artifacts\last-build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $expectedApi = if ($release -eq '0.111.1') { '0.111.0' } else { '0.114.0' }
+        Assert-True ($report.game_version -eq $release -and $report.api_target -eq $expectedApi) 'Host release and runtime variant must stay distinct.'
+        Assert-True (@($report.payloads).Count -eq 1 -and $report.payloads[0].CompileApiTarget -eq '0.111.0') 'Current releases build one shared baseline Mod.'
+        Assert-True ((Get-FileHash -LiteralPath (Join-Path $report.baseline_reference_directory 'sts2.dll')).Hash -eq $baselineHash) 'Refreshing a host must preserve the compile baseline.'
+        Assert-True ((Get-FileHash -LiteralPath (Join-Path $fixtureRoot "references\$release\sts2.dll")).Hash -eq $targetHash) 'Cached references must come from the actual host.'
+        $controlsLog = Run-Build -Extra @('-BuildOnly', '-IncludeControlMods') -ShouldSucceed $false
+        Assert-True ((Get-Content -LiteralPath $controlsLog -Raw) -match 'Control Mods are only supported') 'Unverified control targets must fail explicitly.'
+    }
+    Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = 'v0.114.1' }
     $unknownLog = Run-Build -Extra @('-BuildOnly') -ShouldSucceed $false
     Assert-True ((Get-Content -LiteralPath $unknownLog -Raw) -match 'Unsupported game version') 'Unknown releases must fail closed.'
     foreach ($id in @('SurpriseRaven', 'STS2_MCP', 'STS2MenuControl')) {

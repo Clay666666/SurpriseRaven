@@ -6,9 +6,9 @@ The checker reads PE metadata with the SDK's `System.Reflection.Metadata`. It ne
 tools\dotnet\dotnet.exe build tools\api-compat\ApiCompat.csproj -c Release
 tools\dotnet\dotnet.exe tools\api-compat\bin\Release\net10.0\ApiCompat.dll `
   --mod '<verified payload>\SurpriseRaven.dll' `
-  --reference '<111 or 113 game data>\sts2.dll' `
-  --reference '<RitsuLib>\compat\<0.111.0 or 0.113.0>\STS2-RitsuLib.dll' `
-  --reference '<RitsuLib>\compat\<0.111.0 or 0.113.0>\STS2-RitsuLib.Runtime.dll' `
+  --reference '<0.111.1 or 0.114.0 game data>\sts2.dll' `
+  --reference '<RitsuLib>\compat\<0.111.0 or 0.114.0>\STS2-RitsuLib.dll' `
+  --reference '<RitsuLib>\compat\<0.111.0 or 0.114.0>\STS2-RitsuLib.Runtime.dll' `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Shared.dll' `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Ui.dll' `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Settings.dll'

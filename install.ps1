@@ -5,7 +5,8 @@ param(
     [switch]$NoDeploy,
     [string]$PythonExe = '',
     [string]$RitsuLibDir = '',
-    [string]$BaselineGameDir = ''
+    [string]$BaselineGameDir = '',
+    [switch]$IncludeControlMods
 )
 # Private tools only: no machine PATH changes, log deletion, global process kills,
 # or automatic removal of the installed development Mod.
@@ -174,6 +175,7 @@ try {
     }
     if (-not $GameDir) { throw 'Game directory is required. Pass -GameDir or set GAME_DIR in the local .env file.' }
     $targetGame = Read-SupportedGame $GameDir
+    if ($IncludeControlMods) { Assert-ControlModTarget $targetGame }
     $baselineGame = Resolve-BaselineGame $BaselineGameDir $targetGame
     $GameDir = $targetGame.Directory
     $BaselineGameDir = $baselineGame.Directory
@@ -281,9 +283,10 @@ exit /b %ERRORLEVEL%
     $localConfig += "BASELINE_GAME_DIR=$BaselineGameDir"
     $localConfig += "RITSULIB_DIR=$RitsuLibDir"
     [IO.File]::WriteAllText($localConfigPath, ($localConfig -join [Environment]::NewLine) + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
-    Write-Step 'Building SurpriseRaven and the game control Mods'
+    Write-Step 'Building selected Mods'
     $buildArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $ToolsDir 'build-mod.ps1'),
-        '-GameDir', $GameDir, '-BaselineGameDir', $BaselineGameDir, '-Configuration', 'Release', '-IncludeControlMods')
+        '-GameDir', $GameDir, '-BaselineGameDir', $BaselineGameDir, '-Configuration', 'Release')
+    if ($IncludeControlMods) { $buildArguments += '-IncludeControlMods' }
     if ($NoDeploy) { $buildArguments += '-BuildOnly' }
     Invoke-Checked 'powershell.exe' $buildArguments
     Write-Step 'Configuring project-local Codex MCP'

@@ -8,10 +8,10 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <RitsuLibAutoCopy>false</RitsuLibAutoCopy>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.4.7</Version>
+    <Version>0.4.8</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <AssemblyVersion>0.4.7.0</AssemblyVersion>
-    <FileVersion>0.4.7.0</FileVersion>
+    <AssemblyVersion>0.4.8.0</AssemblyVersion>
+    <FileVersion>0.4.8.0</FileVersion>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
   </PropertyGroup>
 
@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="STS2.RitsuLib.Compat.0.111.0" Version="[0.6.14]" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="STS2.RitsuLib.Compat.0.111.0" Version="[0.6.16]" IncludeAssets="compile" PrivateAssets="all" />
     <!-- Use the actual game assembly below instead of the transitive package. -->
     <PackageReference Include="GodotSharp" Version="[4.5.1]" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>
