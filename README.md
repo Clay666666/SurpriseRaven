@@ -10,13 +10,13 @@
 
 **此前的音效更新** 修复保存并重载后路灯无法重开，增强点灯音效。离线试听页可对照全部声音场景。
 
-**0.4.8 本地候选**采用 RitsuLib 0.6.16，目标为稳定版 0.111.1 与公开测试版 0.114.0。请在随包的验证报告中查看每版结果。
+**0.4.8 本地候选**使用 RitsuLib 0.6.16。同一份 DLL 已通过稳定版 0.111.1 和公开测试版 0.114.0 的离线接口与补丁核验，实际游戏运行待验。
 
 **上一个公开下载 0.4.7**　[玩家安装包（ZIP）](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [发布说明与校验值](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
 
 ## 安装与升级（0.4.8）
 
-1. 准备 Windows Steam 版《杀戮尖塔 2》**稳定版 0.111.1**。0.114.0 公测版的独立验证待完成。订阅并启用完整工坊版 **RitsuLib 0.6.16**，等待 Steam 下载完成。[RitsuLib 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
+1. 准备 Windows Steam 版《杀戮尖塔 2》**稳定版 0.111.1 或公开测试版 0.114.0**。两个版本使用同一份玩家包。订阅并启用完整工坊版 **RitsuLib 0.6.16**，等待 Steam 下载完成。[RitsuLib 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
 2. 关闭游戏。在 Steam 库中右键游戏，选择「管理」→「浏览本地文件」，打开游戏安装目录。若装过开发版渡鸦路灯，将旧的 `mods/Sts2ModScaffold/` 文件夹移到 `mods` 目录之外，再安装新版。可以保留旧目录作为备份。已有单人存档中的渡鸦进度沿用原保存键。
 3. 将玩家 ZIP 中的 `mods` 文件夹解压到游戏安装目录，合并同名目录。确认磁盘上的层级如下。GitHub 的「Source code」归档供开发者使用。
 4. 通过 Steam 以启用 Mod 的方式启动游戏，确认 RitsuLib 和惊喜渡鸦均已启用。开始或继续单人游戏即可。Mod 界面文字为简体中文。

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -79,10 +80,11 @@ class PackageWorkshopTests(unittest.TestCase):
                        "mod_sha256": files["SurpriseRaven.dll"], "status": "passed", "details": rows,
                        "godot_sha256": ref_hashes["GodotSharp"], "ritsu_runtime_sha256": ref_hashes["STS2-RitsuLib.Runtime"]})
 
-    def package_fixture(self):
+    def package_fixture(self, previous=None):
+        packager = "c" * 40 if previous else self.build["source_commit"]
         with patch.object(pkg, "read_build", return_value=(self.build, self.content, self.manifest)), \
-             patch.object(pkg, "check_media"):
-            return pkg.archive(self.report, self.template, self.root / "dist", self.evidence, self.subscription)
+             patch.object(pkg, "check_media"), patch.object(pkg, "packaging_commit", return_value=packager):
+            return pkg.archive(self.report, self.template, self.root / "dist", self.evidence, self.subscription, previous)
 
     def test_blocked_candidate_keeps_previous_files_and_is_repeatable(self):
         before = pkg.hashes(self.template)
@@ -97,11 +99,13 @@ class PackageWorkshopTests(unittest.TestCase):
         text = json.loads((workspace / "workshop.json").read_bytes())["description"]
         self.assertIn("0.111.1 离线检查通过", text)
         self.assertIn("0.114.0 game reference unavailable", text)
+        self.assertNotIn("stable 0.111.1 / public-beta", text)
         self.assertNotIn("RitsuLib 0.6.14", text)
         self.assertEqual(before, pkg.hashes(self.template))
         with zipfile.ZipFile(root / "SurpriseRaven-0.4.8.zip") as player:
             self.assertEqual(player.read("mods/SurpriseRaven/SurpriseRaven.dll"), b"new dll")
             self.assertIn("LICENSE", player.namelist())
+            self.assertIn("game reference unavailable", player.read("README_en.md").decode())
         sums = dict((path, digest) for digest, path in
                     (row.split("  ", 1) for row in (root / "SHA256SUMS.txt").read_text().splitlines()))
         self.assertEqual(sums, {k: v for k, v in pkg.hashes(root).items() if k != "SHA256SUMS.txt"})
@@ -110,6 +114,79 @@ class PackageWorkshopTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Refusing to overwrite"):
             self.package_fixture()
         self.assertEqual((root / "RELEASE_NOTES.md").read_text(), "external change")
+
+    def test_requalification_uses_same_payload_and_preserves_stable_archive(self):
+        previous, _ = self.package_fixture()
+        initial = pkg.hashes(previous)
+        with self.assertRaisesRegex(ValueError, "passing evidence for both"):
+            self.package_fixture(previous)
+        (self.evidence / "beta-missing.json").unlink()
+        self.write_evidence("0.114.0")
+        current, status = self.package_fixture(previous)
+        self.assertEqual(status, "offline-ready")
+        self.assertEqual(current, previous.with_name(previous.name + "-dual-0.111.1-0.114.0"))
+        self.assertEqual(pkg.hashes(previous / "workshop/content"), pkg.hashes(current / "workshop/content"))
+        approval = pkg.checks.read_json(current / "verification/status.json")
+        self.assertEqual(approval["source_commit"], self.build["source_commit"])
+        self.assertEqual(approval["packaging_commit"], "c" * 40)
+        self.assertEqual(approval["previous_archive"]["sha256sums_sha256"], initial["SHA256SUMS.txt"])
+        config = pkg.checks.read_json(current / "workshop/workshop.json")
+        self.assertIn("稳定版 0.111.1 / 公测版 0.114.0", config["description"])
+        self.assertIn("stable 0.111.1 / public-beta 0.114.0", config["description"])
+        self.assertIn("0.114.0 offline checks passed", config["changeNote"])
+        with zipfile.ZipFile(current / "SurpriseRaven-0.4.8.zip") as player:
+            for name in ("README.md", "README_en.md", "RELEASE_NOTES.md"):
+                text = player.read(name).decode()
+                self.assertIn("0.114.0 offline checks passed", text)
+                self.assertNotIn("reference unavailable", text)
+        self.assertEqual(self.package_fixture(previous), (current, status))
+        self.assertEqual(initial, pkg.hashes(previous))
+
+    def test_requalification_rejects_missing_checksum_or_changed_player_bytes(self):
+        previous, _ = self.package_fixture()
+        manifest = previous / "SHA256SUMS.txt"
+        original = manifest.read_text()
+        manifest.write_text(original.split("\n", 1)[1])
+        with self.assertRaisesRegex(ValueError, "file set or checksum differs"):
+            self.package_fixture(previous)
+        manifest.write_text(original)
+        player = previous / "SurpriseRaven-0.4.8.zip"
+        with zipfile.ZipFile(player) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        members["mods/SurpriseRaven/SurpriseRaven.dll"] = b"other build"
+        old_digest = pkg.checks.digest(player)
+        with zipfile.ZipFile(player, "w") as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+        manifest.write_text(original.replace(old_digest, pkg.checks.digest(player)))
+        with self.assertRaisesRegex(ValueError, "Previous player ZIP differs"):
+            self.package_fixture(previous)
+
+    def test_packaging_checkout_allows_only_clean_documentation_or_packaging_descendants(self):
+        repo = self.root / "checkout"
+        repo.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(repo), "-c", "user.name=test",
+                                            "-c", "user.email=test@localhost", *args], text=True).strip()
+        git("init", "-q")
+        (repo / "README.md").write_text("original")
+        git("add", ".")
+        git("commit", "-qm", "original")
+        original = git("rev-parse", "HEAD")
+        with patch.object(pkg, "ROOT", repo):
+            self.assertEqual(pkg.packaging_commit(original, False), original)
+            (repo / "README.md").write_text("requalified")
+            with self.assertRaisesRegex(ValueError, "clean checkout"):
+                pkg.packaging_commit(original, True)
+            git("commit", "-qam", "documentation")
+            self.assertEqual(pkg.packaging_commit(original, True), git("rev-parse", "HEAD"))
+            with self.assertRaisesRegex(ValueError, "Build source differs"):
+                pkg.packaging_commit(original, False)
+            (repo / "Game.cs").write_text("class NewGame {}")
+            git("add", ".")
+            git("commit", "-qm", "runtime change")
+            with self.assertRaisesRegex(ValueError, "outside packaging or documentation"):
+                pkg.packaging_commit(original, True)
 
     def test_both_real_reports_pass_and_wrong_payload_is_rejected(self):
         (self.evidence / "beta-missing.json").unlink()

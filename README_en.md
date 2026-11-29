@@ -10,13 +10,13 @@ The previous audio update restores the lamp after a reload and includes louder c
 
 SurpriseRaven adds a relic exchange to single-player *Slay the Spire 2*. When you obtain a qualifying relic, a raven offers you a chance to gamble a relic you already own. It might bring back a better one, or swallow your offering.
 
-**Local candidate 0.4.8** targets stable 0.111.1 and public-beta 0.114.0 with RitsuLib 0.6.16. The accompanying verification reports record the checks completed for each version.
+**Local candidate 0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks for stable 0.111.1 and public-beta 0.114.0. In-game verification is pending.
 
 **Previous public download (0.4.7)**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
 
 ## Installing or upgrading to 0.4.8
 
-1. Use the Windows Steam edition of *Slay the Spire 2*, stable version **0.111.1**. Verification on public-beta 0.114.0 is pending. Subscribe to the full **RitsuLib 0.6.16** Workshop package, let Steam finish downloading it, and enable it. [RitsuLib on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
+1. Use the Windows Steam edition of *Slay the Spire 2*, **stable 0.111.1 or public-beta 0.114.0**. Both versions use the same player ZIP. Subscribe to the full **RitsuLib 0.6.16** Workshop package, let Steam finish downloading it, and enable it. [RitsuLib on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
 2. Close the game. In your Steam library, right-click the game and choose **Manage → Browse local files**. If you previously installed the Raven Lamp development build, move its `mods/Sts2ModScaffold/` folder out of `mods` before installing this version. You can keep the old folder as a backup. Ongoing single-player runs use the same saved Raven progress.
 3. Extract the `mods` folder from the player ZIP into the game's installation directory and merge the folders. Check the layout below. GitHub's separate **Source code** archives are for developers.
 4. Start the game through Steam with mods enabled. Check that both RitsuLib and SurpriseRaven are enabled, then start or continue a single-player run. The in-game Raven interface is in Simplified Chinese.

@@ -36,6 +36,50 @@ def hashes(directory):
             for p in sorted(checks.regular_tree(directory)) if p.is_file()}
 
 
+def packaging_commit(source_commit, revalidating):
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+
+    head = git("rev-parse", "HEAD")
+    require(not git("status", "--porcelain"), "Packaging requires a clean checkout")
+    if head != source_commit:
+        require(revalidating, "Build source differs from the packaging checkout")
+        git("merge-base", "--is-ancestor", source_commit, head)
+        changes = git("diff", "--name-only", "--no-renames", "-z", source_commit, head)
+        allowed = {"README.md", "README_en.md", "tools/package_workshop.py", "tests/test_package_workshop.py"}
+        for path in changes.rstrip("\0").split("\0") if changes else []:
+            require(path in allowed or (path.startswith("docs/") and path.endswith(".md")),
+                    f"Revalidation checkout includes a change outside packaging or documentation: {path}")
+    return head
+
+
+def verify_previous(previous, build, version):
+    actual = hashes(previous)
+    manifest_digest = actual.pop("SHA256SUMS.txt")
+    declared = {}
+    for line in (previous / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  (.+)", line)
+        require(match and match[2] not in declared, "Invalid or duplicate entry in previous SHA256SUMS.txt")
+        declared[match[2]] = match[1]
+    require(declared == actual, "Previous archive file set or checksum differs from SHA256SUMS.txt")
+    expected = build["payloads"][0]["Files"]
+    status = checks.read_json(previous / "verification/status.json")
+    require(checks.read_json(previous / "verification/build-result.json") == build and
+            status["source_commit"] == build["source_commit"] and status["version"] == version and
+            status["status"] == "blocked-candidate" and status["targets"].get("0.111.1") == "passed" and
+            status["targets"].get("0.114.0") != "passed" and
+            status["payload_sha256"] == expected == hashes(previous / "workshop/content"),
+            "Previous stable candidate does not match this build and payload")
+    with zipfile.ZipFile(previous / f"{MOD}-{version}.zip") as player:
+        members = [p for p in player.namelist() if p.startswith("mods/")]
+        require(sorted(members) == sorted(f"mods/{MOD}/{name}" for name in expected),
+                "Previous player ZIP has a different set of mod files")
+        for name, digest in expected.items():
+            require(hashlib.sha256(player.read(f"mods/{MOD}/{name}")).hexdigest() == digest,
+                    f"Previous player ZIP differs from the build: {name}")
+    return manifest_digest
+
+
 def pck_entries(path):
     """Read the unencrypted standalone PCK v3 written by the pinned Godot packer."""
     data = path.read_bytes()
@@ -95,10 +139,6 @@ def read_build(report):
             build["deployed"] is False and build["configuration"] == "Release" and
             build["baseline_game_version"] == "0.111.0" and build["target_framework"] == "net9.0",
             "Expected a clean Release BuildOnly result for the 111 baseline")
-    def git(*args):
-        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
-    require(git("rev-parse", "HEAD") == commit and not git("status", "--porcelain"),
-            "Rebuild from the clean source commit before archiving")
     require(len(build["payloads"]) == 1, "Expected only the main mod in the build")
     payload = build["payloads"][0]
     content = Path(payload["Directory"])
@@ -187,10 +227,13 @@ def workshop_files(template, workspace, content, version, states):
                      ("RitsuLib 0.6.14", "RitsuLib " + RUNTIME)):
         require(config["description"].count(old) == 2, f"Missing bilingual 0.4.7 description text: {old}")
         config["description"] = config["description"].replace(old, new)
+    dual = all(value == "passed" for value in states.values())
+    zh_targets = "稳定版 0.111.1 / 公测版 0.114.0" if dual else "稳定版 0.111.1"
+    en_targets = "stable 0.111.1 / public-beta 0.114.0" if dual else "stable 0.111.1"
     config["description"] = config["description"].replace("Windows Steam 版 0.111.1 / 0.114.0",
-                                                        "Windows Steam 稳定版 0.111.1")
+                                                        "Windows Steam " + zh_targets)
     config["description"] = config["description"].replace("Windows (Steam) 0.111.1 / 0.114.0",
-                                                        "Windows (Steam) stable 0.111.1")
+                                                        "Windows (Steam) " + en_targets)
     config["description"] = config["description"].replace("\n\n把遗物", "\n" + zh + "\n\n把遗物", 1)
     config["description"] = config["description"].replace("\n\nDrag a relic", "\n" + en + "\n\nDrag a relic", 1)
     require(zh in config["description"] and en in config["description"], "Missing bilingual compatibility status")
@@ -209,12 +252,12 @@ def workshop_files(template, workspace, content, version, states):
         require(checks.digest(source) == checks.digest(target), f"Workshop template checksum differs: {name}")
     shutil.copytree(content, workspace / "content")
     require(hashes(content) == hashes(workspace / "content"), "Workshop copy failed checksum validation")
-    return zh, en
+    return f"{zh_targets}。{zh}", f"{en_targets}. {en}"
 
 
 def player_zip(root, content, version, zh, en):
     name = f"{MOD}-{version}.zip"
-    notes = f"# 惊喜渡鸦 / SurpriseRaven {version}\n\nWindows Steam · 0.111.1 / 0.114.0 · RitsuLib {RUNTIME}\n\n{zh}\n\n{en}\n"
+    notes = f"# 惊喜渡鸦 / SurpriseRaven {version}\n\nWindows Steam · RitsuLib {RUNTIME}\n\n{zh}\n\n{en}\n"
     (root / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     install_zh = "订阅并启用完整工坊版 RitsuLib，退出游戏，把 ZIP 中的 mods 文件夹复制到游戏目录。通过工坊订阅惊喜渡鸦时只保留一份。"
     install_en = ("Subscribe to the full RitsuLib Workshop runtime and enable it. Close the game, then copy the mods folder "
@@ -234,10 +277,16 @@ def player_zip(root, content, version, zh, en):
                 all(archive.read(path) == data for path, data in entries.items()), "Player ZIP verification failed")
 
 
-def archive(build_report, template, dist, evidence, subscription):
+def archive(build_report, template, dist, evidence, subscription, previous=None):
     build, content, manifest = read_build(build_report)
     version = manifest["version"]
     destination = dist / version / build["source_commit"]
+    packager = packaging_commit(build["source_commit"], previous is not None)
+    previous_digest = None
+    if previous is not None:
+        require(previous == destination, "Previous archive must be the original version and source-commit directory")
+        previous_digest = verify_previous(previous, build, version)
+        destination = previous.with_name(previous.name + "-dual-" + "-".join(GAMES))
     inputs = (template, subscription, evidence, build_report.parent)
     for folder in inputs:
         require(not dist.is_relative_to(folder) and not folder.is_relative_to(destination),
@@ -249,6 +298,9 @@ def archive(build_report, template, dist, evidence, subscription):
     check_media(content, template, pck_report, manifest)
     states = check_evidence(evidence, content, version, build)
     status = "offline-ready" if all(s == "passed" for s in states.values()) else "blocked-candidate"
+    if previous is not None:
+        require(status == "offline-ready" and not (evidence / "beta-missing.json").exists(),
+                "Dual revalidation requires passing evidence for both targets")
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".package-", dir=destination.parent) as temporary:
         staging = Path(temporary) / "candidate"
@@ -268,12 +320,18 @@ def archive(build_report, template, dist, evidence, subscription):
         after = {"workshop": hashes(template), "subscription": hashes(subscription)}
         require(before == after, "Existing Workshop files changed during packaging")
         write_json(reports / "protected-inputs.json", {"before": before, "after": after})
-        write_json(reports / "status.json", {"status": status, "source_commit": build["source_commit"],
-                   "version": version, "targets": states, "runtime": "untested", "gui": "untested",
-                   "payload_sha256": hashes(content)})
+        approval = {"status": status, "source_commit": build["source_commit"], "packaging_commit": packager,
+                    "version": version, "targets": states, "runtime": "untested", "gui": "untested",
+                    "payload_sha256": hashes(content)}
+        if previous is not None:
+            require(verify_previous(previous, build, version) == previous_digest, "Previous archive changed while packaging")
+            approval["previous_archive"] = {"directory": previous.name, "sha256sums_sha256": previous_digest}
+        write_json(reports / "status.json", approval)
         sums = hashes(staging)
         (staging / "SHA256SUMS.txt").write_text("".join(f"{v}  {k}\n" for k, v in sums.items()),
                                             encoding="utf-8", newline="\n")
+        require(packaging_commit(build["source_commit"], previous is not None) == packager,
+                "Packaging checkout changed while archiving")
         if destination.exists():
             require(hashes(destination) == hashes(staging), f"Refusing to overwrite a different archive: {destination}")
         else:
@@ -285,10 +343,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ("build", "template", "dist", "evidence", "subscription"):
         parser.add_argument("--" + flag, type=Path, required=True)
+    parser.add_argument("--previous-archive", type=Path,
+                        help="Revalidate the unchanged payload of the existing stable-only archive for both targets.")
     args = parser.parse_args()
     try:
+        previous = checks.safe_path(args.previous_archive).resolve() if args.previous_archive else None
         result, state = archive(*(checks.safe_path(p).resolve() for p in
-                                  (args.build, args.template, args.dist, args.evidence, args.subscription)))
+                                  (args.build, args.template, args.dist, args.evidence, args.subscription)), previous=previous)
         print(f"{state}  {result}")
     except (ValueError, OSError, KeyError, struct.error, subprocess.CalledProcessError) as error:
         sys.exit(f"Packaging failed: {error}")
