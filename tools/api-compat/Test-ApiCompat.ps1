@@ -60,6 +60,7 @@ public class Consumer {
 '@ $original
 $pass = Invoke-Check 'original' $mod @($original)
 Assert-True ($pass.ExitCode -eq 0 -and $pass.Report.status -eq 'passed' -and $pass.Report.checked_members -ge 5) 'Original API/generic/inherited member check failed.'
+Assert-True (@($pass.Report.scopes).Count -eq 1 -and $pass.Report.scopes[0] -ceq 'CompatFixture*') 'Report omits the selected scope.'
 
 $broken = Build-Fixture 'broken' 'CompatFixture' @'
 namespace Fixture {

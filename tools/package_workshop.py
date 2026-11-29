@@ -117,7 +117,7 @@ def read_build(report):
     return build, content, manifest
 
 
-def check_evidence(folder, payload, version):
+def check_evidence(folder, payload, version, build):
     expected = hashes(payload)
     dll_hash = expected[f"{MOD}.dll"]
     states = {}
@@ -133,6 +133,14 @@ def check_evidence(folder, payload, version):
         runtime = checks.read_json(runtime_file)
         audit = checks.read_json(audit_file)
         refs = {r["name"]: r for r in api["references"]}
+        scopes = {"sts2", "GodotSharp", "0Harmony", "STS2-RitsuLib*"}
+        required_refs = {"sts2", "GodotSharp", "0Harmony"} | checks.SHARED | checks.VARIANT_MODULES
+        require(scopes <= set(api.get("scopes", [])) and required_refs <= refs.keys(),
+                f"Missing required API scopes or reference assemblies for {game}")
+        if game == build["game_version"]:
+            for name in ("sts2", "GodotSharp", "0Harmony"):
+                require(refs[name]["sha256"].lower() == build["reference_sha256"][name + ".dll"].lower(),
+                        f"Build and API reference hashes differ for {game}: {name}")
         require(api["mod"]["sha256"] == dll_hash and api["mod"]["name"] == MOD and
                 api["mod"]["version"] == version + ".0", f"Wrong mod in {api_file.name}")
         require(runtime["game_version"] == game and runtime["compat_target"] == variant and
@@ -143,6 +151,9 @@ def check_evidence(folder, payload, version):
         require(audit["mod_sha256"].lower() == dll_hash and audit["game_version"] == game and
                 audit["game_dll_sha256"].lower() == refs["sts2"]["sha256"].lower() == runtime["game_dll_sha256"].lower(),
                 f"Game or mod hashes differ across reports for {game}")
+        require(audit["ritsu_runtime_sha256"].lower() == refs["STS2-RitsuLib.Runtime"]["sha256"].lower() and
+                audit["godot_sha256"].lower() == refs["GodotSharp"]["sha256"].lower(),
+                f"Audit and API reference hashes differ for {game}")
         modules = {r["path"].replace("\\", "/"): r["sha256"] for r in runtime["checked_assemblies"]}
         for branch, names in ((f"compat/{variant}", checks.VARIANT_MODULES), ("shared", checks.SHARED)):
             for name in names:
@@ -150,8 +161,12 @@ def check_evidence(folder, payload, version):
                         refs[name]["sha256"].lower() == modules[f"{branch}/{name}.dll"].lower(),
                         f"Wrong RitsuLib reference for {game}: {name}")
         require(api["checked_members"] > 0 and api["checked_types"] > 0, f"Empty ApiCompat report for {game}")
+        required_sections = {"harmony", "coordinate_il", "reflection", "ritsulib", "initialization"}
+        rows = audit["details"]
+        complete = (required_sections <= {row["section"] for row in rows} and
+                    all(row.get("passed") is True and row.get("target") and row.get("evidence") for row in rows))
         states[game] = ("passed" if api["status"] == audit["status"] == "passed" and not api["failures"]
-                        and audit["details"] else "offline review incomplete")
+                        and complete else "offline review incomplete")
     return states
 
 
@@ -183,14 +198,15 @@ def workshop_files(template, workspace, content, version, states):
                             f"{version} · Updated to RitsuLib {RUNTIME} for game 0.111.1 / 0.114.0. {en}")
     workspace.mkdir(parents=True)
     write_json(workspace / "workshop.json", config)
-    shutil.copyfile(template / "mod_id.txt", workspace / "mod_id.txt")
     require(set(hashes(template / "previews")) == PREVIEWS, "Existing three Workshop previews required")
-    for image in ["image.png", *["previews/" + name for name in sorted(PREVIEWS)]]:
-        source = template / image
-        require(0 < source.stat().st_size < 1_000_000, f"Invalid Workshop image size: {image}")
-        target = workspace / image
+    for name in ["mod_id.txt", "image.png", *["previews/" + name for name in sorted(PREVIEWS)]]:
+        source = template / name
+        if name != "mod_id.txt":
+            require(0 < source.stat().st_size < 1_000_000, f"Invalid Workshop image size: {name}")
+        target = workspace / name
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(source, target)
+        require(checks.digest(source) == checks.digest(target), f"Workshop template checksum differs: {name}")
     shutil.copytree(content, workspace / "content")
     require(hashes(content) == hashes(workspace / "content"), "Workshop copy failed checksum validation")
     return zh, en
@@ -231,7 +247,7 @@ def archive(build_report, template, dist, evidence, subscription):
             "0.4.7 installed Workshop content differs from the stored workspace")
     pck_report = build_report.parent / f"{MOD}-pck-report.json"
     check_media(content, template, pck_report, manifest)
-    states = check_evidence(evidence, content, version)
+    states = check_evidence(evidence, content, version, build)
     status = "offline-ready" if all(s == "passed" for s in states.values()) else "blocked-candidate"
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".package-", dir=destination.parent) as temporary:

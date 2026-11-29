@@ -5,7 +5,7 @@ namespace ApiCompat;
 internal sealed record CompatibilityFailure(string Kind, string Assembly, string Type, string? Member,
     string? Expected, string[] Available);
 internal sealed record AssemblyEvidence(string Name, string Version, string Path, string Sha256);
-internal sealed record CompatibilityReport(string Status, AssemblyEvidence Mod, AssemblyEvidence[] References,
+internal sealed record CompatibilityReport(string Status, AssemblyEvidence Mod, AssemblyEvidence[] References, string[] Scopes,
     int CheckedTypes, int CheckedMembers, CompatibilityFailure[] Failures);
 
 internal sealed class CompatibilityCheck(IEnumerable<MetadataAssembly> references, string[] scopes)
@@ -43,7 +43,7 @@ internal sealed class CompatibilityCheck(IEnumerable<MetadataAssembly> reference
         }
         return new(failures.Count == 0 ? "passed" : "failed", Evidence(mod),
             _references.Values.OrderBy(a => a.Name, StringComparer.Ordinal).Select(Evidence).ToArray(),
-            types, members, failures.ToArray());
+            scopes, types, members, failures.ToArray());
     }
 
     private bool InScope(string name) => scopes.Any(scope => scope.EndsWith('*')
