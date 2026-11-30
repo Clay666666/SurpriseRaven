@@ -63,6 +63,8 @@ $scripts = foreach ($name in @('flames.js','viewer.js')) {
     '<script>' + $source + '</script>'
 }
 $embedded = '<script id="raven-data" type="application/json">' + ($data | ConvertTo-Json -Compress) + '</script>'
+$still = [IO.File]::ReadAllText((Join-Path $work 'first-frame.svg')).Replace('__RAVEN_SKY__', $data.sky)
+$template = $template.Replace('<!-- RAVEN_FIRST_FRAME -->', $still)
 $page = $template.Replace('<!-- RAVEN_PREVIEW -->', $embedded + [Environment]::NewLine + ($scripts -join [Environment]::NewLine))
 $destination = Join-Path $output 'index.html'
 [IO.File]::WriteAllText($destination, $page)

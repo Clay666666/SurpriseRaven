@@ -16,7 +16,7 @@
     prepareRavenFlames(assets), sky.decode()]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
-  let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0, neutral = 0;
+  let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0, neutral = 1;
   let turnTime = -1, lookX = 0, lookY = 0, idleTime = 0, clock = 0, lastWatch = null;
   const size = [1920, 1080], itemOrigin = [590, 142];
   const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
@@ -135,11 +135,8 @@
     paintObjects(c);
     c.restore();
   }
-  function frame(now) {
-    requestAnimationFrame(frame);
-    if (document.hidden || now-previousDraw < 1000/40) return;
-    const dt = lastTick === null ? 0 : Math.min(.1,(now-lastTick)/1000);
-    previousDraw = lastTick = now; clock += dt;
+  function drawFrame(dt) {
+    clock += dt;
     const mode = selector.value, free = mode === 'free', clip = beta[mode];
     let values = steady(Number(lights.value)), altar = 1, pose, mirror = false, label, items = [], time = clock;
     if (free) {
@@ -214,5 +211,34 @@
   picture.onpointercancel = clearPointer;
   window.addEventListener('blur',clearPointer);
   document.addEventListener('visibilitychange',() => { clearPointer(); lastTick=null; });
-  reset(); requestAnimationFrame(frame);
-})().catch(error => { document.getElementById('hint').textContent='预览加载失败 · '+error.message; console.error(error); });
+  // Paint while hidden so a slow decode or a suspended animation clock never exposes a blank canvas.
+  drawFrame(0);
+  function frame(now) {
+    if (!document.hidden && now-previousDraw >= 1000/40) {
+      try {
+        const dt = lastTick === null ? 0 : Math.min(.1,(now-lastTick)/1000);
+        previousDraw = lastTick = now;
+        drawFrame(dt);
+        if (picture.hidden) {
+          reset();
+          picture.hidden = false;
+          id('firstFrame').hidden = true;
+          id('sceneControls').hidden = id('actions').hidden = id('note').hidden = false;
+        }
+      } catch (error) { showStaticFrame(error); return; }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})().catch(showStaticFrame);
+
+function showStaticFrame(error) {
+  const id = name => document.getElementById(name);
+  id('firstFrame').hidden = false;
+  id('view').hidden = id('sceneControls').hidden = id('actions').hidden = id('note').hidden = true;
+  id('panels').classList.remove('compare');
+  id('beforePanel').hidden = true;
+  id('activity').textContent = '';
+  id('hint').textContent = '静态舞台 · 交互预览未启动（' + error.message + '）。';
+  console.error(error);
+}

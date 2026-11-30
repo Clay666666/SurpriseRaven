@@ -53,4 +53,12 @@ using (var gz = new GZipStream(buffer, CompressionLevel.SmallestSize, true))
 string output = Path.GetFullPath(args[1]);
 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
 File.WriteAllText(output, Convert.ToBase64String(buffer.ToArray()));
+#if !BEFORE
+var initialCandles = candles.Select((candle, i) =>
+{
+    bool lit = RavenCandleLightHooks.IsLit(i, 3);
+    return new FirstFrame.Candle(candle.levels[lit ? 15 : 0], candle.wick, candle.size, lit);
+}).ToArray();
+FirstFrame.Write(Path.Combine(Path.GetDirectoryName(output)!, "first-frame.svg"), draw, lamp, altars[1], initialCandles, idle[0]);
+#endif
 Console.WriteLine($"{variable}: {draw.Shapes.Count} unique drawing operations, {buffer.Length:N0} compressed bytes -> {output}");

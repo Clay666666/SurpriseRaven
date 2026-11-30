@@ -5,6 +5,13 @@ const { gunzipSync } = require("node:zlib");
 
 assert.equal(process.argv.length, 3, "Pass the path of the exported preview HTML");
 const page = fs.readFileSync(process.argv[2], "utf8");
+const poster = page.match(/<div id="firstFrame">([\s\S]*?)<\/div>/)?.[1];
+assert.ok(poster && page.indexOf(poster) < page.indexOf('<script'), "The stage must be visible before any script runs");
+for (const layer of ["lamp", "altar", "candles", "flames", "bird"])
+    assert.ok(poster.includes('data-raven-layer="' + layer + '"'), "Missing static stage layer: " + layer);
+assert.equal((poster.match(/data-lit="true"/g) ?? []).length, 7);
+assert.ok(poster.includes('href="data:image/webp;base64,'), "The static background must also be embedded");
+assert.match(page, /<canvas id="view"[^>]*\bhidden\b/, "An unpainted canvas must not cover the static stage");
 assert.doesNotMatch(page, /<(?:script|img|link|source)\b[^>]*\s(?:src|href)\s*=/i,
     "The offline preview must work with only its HTML file");
 const dataTag = page.match(/<script id="raven-data" type="application\/json">([\s\S]*?)<\/script>/);

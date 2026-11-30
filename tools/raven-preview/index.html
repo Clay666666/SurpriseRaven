@@ -12,7 +12,7 @@ h1 small{font:13px/1.4 monospace;letter-spacing:0;color:#b7a888}
 select,button{font:inherit;border:1px solid #5b554b;background:#222328;color:#f3e9d4;border-radius:4px;padding:4px 9px}button:enabled,select{cursor:pointer}
 button:hover:enabled,select:hover{border-color:#ba9458}label{color:#d7cdbd}input{accent-color:#d1aa71}:focus-visible{outline:2px solid #f2c47c;outline-offset:2px}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}main.compare{grid-template-columns:repeat(2,minmax(0,1fr))}
-figure{margin:0;min-width:0}canvas{width:100%;aspect-ratio:16/9;display:block;background:#0a0a12;border-radius:5px;touch-action:none}
+figure{margin:0;min-width:0}canvas,#firstFrame svg{width:100%;height:auto;aspect-ratio:16/9;display:block;background:#0a0a12;border-radius:5px}canvas{touch-action:none}
 figcaption{justify-content:space-between;font-size:13px;margin:5px 1px;color:#b8af9e}
 footer{margin-top:12px;justify-content:space-between}.transport{flex:1 1 320px}.transport input{flex:1 1 100px}output{font-variant-numeric:tabular-nums;min-width:75px}
 #hint{margin:.55rem 0 .2rem;color:#dcd1bd}#note{font-size:13px;color:#aaa49a}
@@ -21,13 +21,15 @@ footer{margin-top:12px;justify-content:space-between}.transport{flex:1 1 320px}.
 </head>
 <body>
 <header><h1>渡鸦路灯 <small>0.4.9-beta1</small></h1>
-<div class="controls"><select id="scene" aria-label="场景">
+<div id="sceneControls" class="controls" hidden><select id="scene" aria-label="场景">
 <option value="free">自由观察</option><option value="idle">随机待机</option><option value="round">叼取与归还</option><option value="bonus">原件与三选一</option><option value="swallow">吞噬与熄灯</option><option value="reduced">减少动态效果</option>
 </select><select id="crop" aria-label="取景"><option value="stage">全景</option><option value="bird">渡鸦特写</option><option value="altar">献祭处特写</option></select>
 <label><input id="compare" type="checkbox"> 对照 0.4.9</label></div></header>
-<main id="panels"><figure><canvas id="view" width="1920" height="1080" aria-label="beta1 单人渡鸦舞台"></canvas><figcaption><span>0.4.9-beta1</span><span id="activity"></span></figcaption></figure><figure id="beforePanel" hidden><canvas id="original" width="1920" height="1080" aria-label="0.4.9 栖止参考"></canvas><figcaption>0.4.9 · 同灯数栖止参考</figcaption></figure></main>
-<footer><div id="freeControls" class="controls"><label>进度烛 <select id="lights"><option value="0">0 / 6</option><option value="3" selected>3 / 6</option><option value="6">6 / 6</option><option value="-1">全灭</option></select></label><button id="offer">试投遗物</button></div>
+<main id="panels"><figure>
+<div id="firstFrame"><!-- RAVEN_FIRST_FRAME --></div>
+<canvas id="view" width="1920" height="1080" aria-label="beta1 单人渡鸦舞台" hidden></canvas><figcaption><span>0.4.9-beta1</span><span id="activity"></span></figcaption></figure><figure id="beforePanel" hidden><canvas id="original" width="1920" height="1080" aria-label="0.4.9 栖止参考"></canvas><figcaption>0.4.9 · 同灯数栖止参考</figcaption></figure></main>
+<footer id="actions" hidden><div id="freeControls" class="controls"><label>进度烛 <select id="lights"><option value="0">0 / 6</option><option value="3" selected>3 / 6</option><option value="6">6 / 6</option><option value="-1">全灭</option></select></label><button id="offer">试投遗物</button></div>
 <div id="transport" class="transport" hidden><button id="play">播放</button><input id="seek" type="range" min="0" max="1" value="0" aria-label="逐帧查看"><output id="time"></output></div></footer>
-<p id="hint" role="status">正在读取本地舞台……</p><div id="note">离线单人美术预览。指针方向取自游戏姿态采样，遗物使用示意图标。游戏原生控件及网络结算由实际游戏呈现。</div>
+<p id="hint" role="status">静态舞台 · 用 Chrome 或 Edge 打开此 HTML 可转头追视、拖入遗物和逐帧回放。</p><div id="note" hidden>离线单人美术预览。指针方向取自游戏姿态采样，遗物使用示意图标。游戏原生控件及网络结算由实际游戏呈现。</div>
 <!-- RAVEN_PREVIEW -->
 </body></html>
