@@ -14,6 +14,8 @@ SurpriseRaven adds a relic exchange to *Slay the Spire 2*. When you obtain a qua
 
 **The 0.4.9 development build adds shared multiplayer visits.** The first player to start a drag can offer one of their own relics. They can take the reward or pass it to their teammates. If multiple teammates want it, the chest uses rock-paper-scissors to decide. A bonus draft awards one relic, and the contributor keeps their original. A disconnected contributor has 30 seconds to reconnect before teammates can roll.
 
+The party gathers around the lamp in campfire seating order. Each character holds a pose from the current act. Acquired pets idle at their owner's feet and appear or leave when the corresponding relic changes hands.
+
 **Published download for 0.4.8**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.8/SurpriseRaven-0.4.8.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.8)
 
 ## Installing or upgrading to 0.4.8

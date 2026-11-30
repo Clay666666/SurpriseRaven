@@ -179,6 +179,9 @@ try {
     CheckMember NClickableControl field _isPressed 'System.Boolean'
     CheckMember NClickableControl field _ignoreDragThreshold 'System.Single'
     CheckMember NTreasureRoom field _isRelicCollectionOpen 'System.Boolean'
+    if ($GameVersion -eq '0.114.0') {
+        CheckMember 'MegaCrit.Sts2.Core.Models.Relics.Byrdine' getter Hair 'System.String'
+    }
     $resultType = Lookup RelicPickingResult
     $playersArg = 'System.Collections.Generic.List`1<MegaCrit.Sts2.Core.Entities.Players.Player>'
     $moveArg = 'System.Func`1<MegaCrit.Sts2.Core.Entities.TreasureRelicPicking.RelicPickingFightMove>'

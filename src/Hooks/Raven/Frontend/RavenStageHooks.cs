@@ -36,6 +36,7 @@ internal sealed partial class RavenStageHooks : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddBackdrop();
         _canvas.AddChild(new RavenLampArtHooks());
+        if (shared) _canvas.AddChild(new RavenCampPartyHooks(player.RunState));
         _canvas.AddChild(SacrificeTarget);
         for (int i = 0; i < RavenLayout.Candles.Length; i++)
         {

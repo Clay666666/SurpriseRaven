@@ -38,6 +38,9 @@ internal static class Program
         OnlyEligibleVoters();
         Singleplayer();
         NetworkCases.Run();
+        CampLayoutCases.Run();
+        PetVisualCases.Run();
+        CampCharacterCases.Run();
         Console.WriteLine($"Passed {_checks} offline checks with {typeof(Player).Assembly.Location}");
     }
 
