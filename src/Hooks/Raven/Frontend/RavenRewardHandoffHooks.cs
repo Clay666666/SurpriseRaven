@@ -16,15 +16,35 @@ internal sealed partial class RavenRewardSlotHooks
         // Align the actual icon in its parent's coordinates and leave the button hitbox in place.
         var relic = _native!.Relic;
         var icon = relic.Icon;
-        var iconInSlot = Root.GetGlobalTransformWithCanvas().AffineInverse() * icon.GetGlobalTransformWithCanvas();
+        var iconInSlot = InSlot(icon);
         Vector2 center = iconInSlot * (icon.Size / 2);
-        var slotToParent = relic.GetParent<CanvasItem>().GetGlobalTransformWithCanvas().AffineInverse() * Root.GetGlobalTransformWithCanvas();
-        relic.Position += slotToParent.BasisXform(Root.Size / 2 - center);
+        var parentInSlot = InSlot(relic.GetParent<CanvasItem>());
+        relic.Position += parentInSlot.AffineInverse().BasisXform(Root.Size / 2 - center);
         float width = iconInSlot.BasisXform(Vector2.Right * FittedWidth(icon.Size, icon.Texture)).Length();
         if (width > 0) ArtworkWidth = width;
     }
 
+    private Transform2D InSlot(CanvasItem child)
+    {
+        var transform = Transform2D.Identity;
+        for (var item = child; !ReferenceEquals(item, Root); item = item.GetParent<CanvasItem>())
+            transform = item.GetTransform() * transform;
+        return transform;
+    }
+
     internal void ShowInitialIcon(Texture2D? held)
+    {
+        // A single-player pending round can be restored while the stage is still being built.
+        if (Root.IsNodeReady()) AddInitialIcon(held);
+        else Root.Ready += OnReady;
+        void OnReady()
+        {
+            Root.Ready -= OnReady;
+            if (!_disposed) AddInitialIcon(held);
+        }
+    }
+
+    private void AddInitialIcon(Texture2D? held)
     {
         // A native chest holder fades its own NRelic from transparent black for 0.25 s.
         // Keep the exact held sprite visible while that fade runs underneath. A restored

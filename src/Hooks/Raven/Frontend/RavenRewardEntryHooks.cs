@@ -36,7 +36,7 @@ internal sealed class RavenRewardEntryHooks
         var origin = from ?? home;
         root.PivotOffset = root.Size / 2;
         float initialScale = held is { } item ? item.Width / Slot.ArtworkWidth : 0.52f;
-        if (firstPlacement && root.IsInsideTree()) Slot.ShowInitialIcon(held?.Texture);
+        if (firstPlacement) Slot.ShowInitialIcon(held?.Texture);
         void Apply(float progress)
         {
             var pose = RavenRewardDeliveryHooks.Sample(origin, home, progress, order, reduced, initialScale);
