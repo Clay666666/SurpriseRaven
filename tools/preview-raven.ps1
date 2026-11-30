@@ -17,7 +17,7 @@ function Export-Poses([string]$Name, [string[]]$Properties) {
     $obj = (Join-Path $work "$Name-obj").Replace('\','/') + '/'
     & $dotnet build (Join-Path $tool 'RavenPreview.csproj') -c Release -o $bin "-p:BaseIntermediateOutputPath=$obj" @Properties
     if ($LASTEXITCODE) { throw "$Name preview compile failed ($LASTEXITCODE)" }
-    & $dotnet (Join-Path $bin 'RavenPreview.dll') $config (Join-Path $output "$Name.js")
+    & $dotnet (Join-Path $bin 'RavenPreview.dll') $config (Join-Path $work "$Name.b64")
     if ($LASTEXITCODE) { throw "$Name pose export failed ($LASTEXITCODE)" }
 }
 # Git source archives may omit project history. The current preview also works on its own.
@@ -34,8 +34,6 @@ if ($hasBaseline) {
     Expand-Archive -LiteralPath $zip -DestinationPath $work
     $source = Join-Path $work 'src/Hooks/Raven/Frontend'
     Export-Poses 'before' @('-p:Before=true', "-p:Frontend=$source")
-} else {
-    [IO.File]::WriteAllText((Join-Path $output 'before.js'), 'window.beforeData=null;')
 }
 Export-Poses 'beta' @()
 
@@ -48,16 +46,24 @@ if (!$RavenAssetsDir -and (Test-Path (Join-Path $root '.env'))) {
 if (!$RavenAssetsDir) { $RavenAssetsDir = Join-Path $root 'artifacts/artifact' }
 if (![IO.Path]::IsPathRooted($RavenAssetsDir)) { $RavenAssetsDir = Join-Path $root $RavenAssetsDir }
 $spec = Get-Content -Raw -Encoding utf8 (Join-Path $root 'assets/raven/raven-assets.json') | ConvertFrom-Json
-$atlases = @{}
+$data = [ordered]@{
+    before = $null
+    beta = [IO.File]::ReadAllText((Join-Path $work 'beta.b64'))
+}
+if ($hasBaseline) { $data.before = [IO.File]::ReadAllText((Join-Path $work 'before.b64')) }
 foreach ($id in @('sky','smoke','flame')) {
     $entry = $spec.assets | Where-Object id -eq "tex.$id"
     $asset = Join-Path $RavenAssetsDir $entry.source
-    if ($id -eq 'sky') {
-        Copy-Item -LiteralPath $asset -Destination (Join-Path $output 'sky.webp')
-    } else {
-        $atlases[$id] = 'data:image/png;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllBytes($asset))
-    }
+    $mime = if ($id -eq 'sky') { 'image/webp' } else { 'image/png' }
+    $data[$id] = "data:$mime;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($asset))
 }
-[IO.File]::WriteAllText((Join-Path $output 'atlases.js'), 'window.ravenAtlases=' + ($atlases | ConvertTo-Json -Compress) + ';')
-Copy-Item -LiteralPath (Join-Path $tool 'viewer.js'),(Join-Path $tool 'flames.js'),(Join-Path $tool 'index.html') -Destination $output
-Write-Output (Join-Path $output 'index.html')
+$template = [IO.File]::ReadAllText((Join-Path $tool 'index.html'))
+$scripts = foreach ($name in @('flames.js','viewer.js')) {
+    $source = [IO.File]::ReadAllText((Join-Path $tool $name))
+    '<script>' + $source + '</script>'
+}
+$embedded = '<script id="raven-data" type="application/json">' + ($data | ConvertTo-Json -Compress) + '</script>'
+$page = $template.Replace('<!-- RAVEN_PREVIEW -->', $embedded + [Environment]::NewLine + ($scripts -join [Environment]::NewLine))
+$destination = Join-Path $output 'index.html'
+[IO.File]::WriteAllText($destination, $page)
+Write-Output $destination

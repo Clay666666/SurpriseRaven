@@ -1,5 +1,5 @@
 // CPU version of RavenCandleHooks' two canvas shaders. All image data comes from the local preview.
-(() => {
+const prepareRavenFlames = (() => {
     "use strict";
     const cell = 96;
     const cellsPerRow = 8;
@@ -118,9 +118,9 @@
         return out;
     }
 
-    window.prepareRavenFlames = async function prepareRavenFlames() {
+    return async function prepareRavenFlames(assets) {
         const [fireSource, smokeSource] = await Promise.all([
-            readAtlas(window.ravenAtlases.flame), readAtlas(window.ravenAtlases.smoke)
+            readAtlas(assets.flame), readAtlas(assets.smoke)
         ]);
         const fire = bakeFire(fireSource), smoke = bakeSmoke(smokeSource), halo = bakeHalo();
         return function drawCandle(ctx, candle, light, time, index, reduced) {

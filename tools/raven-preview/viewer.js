@@ -3,15 +3,17 @@
   const id = name => document.getElementById(name);
   const picture = id('view'), selector = id('scene'), crop = id('crop');
   const compare = id('compare'), lights = id('lights'), seek = id('seek');
+  const assets = JSON.parse(id('raven-data').textContent);
+  if (!assets.beta) throw new Error('页面缺少渡鸦的姿态数据，请重新生成预览。');
   async function unpack(data) {
     if (!data) return null;
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
   }
   const sky = new Image();
-  sky.src = 'sky.webp';
-  const [beta, before, flame] = await Promise.all([unpack(window.betaData), unpack(window.beforeData),
-    window.prepareRavenFlames(), sky.decode()]);
+  sky.src = assets.sky;
+  const [beta, before, flame] = await Promise.all([unpack(assets.beta), unpack(assets.before),
+    prepareRavenFlames(assets), sky.decode()]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
   let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0, neutral = 0;

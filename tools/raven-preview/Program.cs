@@ -6,7 +6,7 @@ using SurpriseRaven.Hooks.Raven;
 using RavenPreview;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-if (args.Length != 2) throw new ArgumentException("Expected frontend config and output JS path.");
+if (args.Length != 2) throw new ArgumentException("Expected frontend config and output pose-data path.");
 var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 using var config = JsonDocument.Parse(File.ReadAllText(args[0]));
 var timings = config.RootElement.GetProperty("timings").Deserialize<RavenTimings>(jsonOptions)!;
@@ -52,5 +52,5 @@ using (var gz = new GZipStream(buffer, CompressionLevel.SmallestSize, true))
     JsonSerializer.Serialize(gz, data);
 string output = Path.GetFullPath(args[1]);
 Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-File.WriteAllText(output, $"window.{variable}Data='{Convert.ToBase64String(buffer.ToArray())}';");
+File.WriteAllText(output, Convert.ToBase64String(buffer.ToArray()));
 Console.WriteLine($"{variable}: {draw.Shapes.Count} unique drawing operations, {buffer.Length:N0} compressed bytes -> {output}");
