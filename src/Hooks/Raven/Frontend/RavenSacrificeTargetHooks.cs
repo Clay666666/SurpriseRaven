@@ -5,8 +5,10 @@ namespace SurpriseRaven.Hooks.Raven;
 // Local ellipse geometry is shared by drawing and hit testing, including nonuniform page scaling.
 internal sealed partial class RavenSacrificeTargetHooks : Control
 {
-    internal static readonly Vector2 Radius = new(128, 30);
+    internal static readonly Vector2 Radius = RavenSacrificeArtHooks.Radius;
     private bool _available, _hot;
+    private float _accepted;
+    private Tween? _contact;
 
     internal RavenSacrificeTargetHooks()
     {
@@ -20,7 +22,22 @@ internal sealed partial class RavenSacrificeTargetHooks : Control
     internal bool Hot => _hot;
     internal bool Available => _available;
     internal static string Caption(bool hot) => hot ? "松手献祭" : "将发光的遗物拖到这里";
-    internal Vector2[] FillPolygon() => RavenStyleHooks.Ellipse(Size / 2, Size.X / 2, Size.Y / 2)[..^1];
+    internal Vector2[] FillPolygon() => RavenSacrificeArtHooks.Boundary(Size / 2, Size / 2);
+
+    internal void Accept(bool reducedMotion)
+    {
+        if (!IsInsideTree()) return;
+        _contact?.Kill();
+        SetContact(1);
+        _contact = CreateTween();
+        _contact.TweenMethod(Callable.From<float>(SetContact), 1f, 0f, reducedMotion ? 0.24 : 0.45);
+    }
+
+    private void SetContact(float strength)
+    {
+        _accepted = strength;
+        QueueRedraw();
+    }
 
     internal void SetState(bool available, bool hot = false)
     {
@@ -35,17 +52,14 @@ internal sealed partial class RavenSacrificeTargetHooks : Control
     {
         if (!IsInsideTree() || !IsVisibleInTree() || Size.X <= 0 || Size.Y <= 0) return false;
         Vector2 local = GetGlobalTransformWithCanvas().AffineInverse() * point;
-        Vector2 normalized = (local - Size / 2) / (Size / 2);
-        return normalized.LengthSquared() <= 1f;
+        return RavenSacrificeArtHooks.Contains(local - Size / 2, Size / 2);
     }
 
     private void Paint()
     {
+        var pen = new RavenPen(new RavenCanvasPainter(this));
+        RavenSacrificeArtHooks.Paint(pen.At(Size / 2), Size / 2, _available, _hot, _accepted);
         if (!_available) return;
-        var color = new Color(RavenStyleHooks.Gold, _hot ? 1f : 0.6f);
-        var ellipse = RavenStyleHooks.Ellipse(Size / 2, Size.X / 2, Size.Y / 2);
-        if (_hot) DrawColoredPolygon(FillPolygon(), new Color(color, 0.28f));
-        DrawPolyline(ellipse, color, _hot ? 5 : 2, true);
         // The primary action of the Ready state, written where the drop happens.
         var font = RavenStyleHooks.Font(true) ?? ThemeDB.FallbackFont;
         string caption = Caption(_hot);

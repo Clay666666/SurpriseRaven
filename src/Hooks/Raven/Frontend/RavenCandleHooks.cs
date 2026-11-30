@@ -61,8 +61,8 @@ internal sealed partial class RavenCandleHooks : Control
     private readonly TextureRect? _smoke;
     private readonly ShaderMaterial _flameMaterial;
     private readonly ShaderMaterial? _smokeMaterial;
-    private float _strength, _target, _painted = -1;
-    private double _smokeAge = -1, _smokeLife;
+    private RavenCandleLight _light, _painted = new(-1, -1);
+    private double _smokeAge = -1;
 
     internal RavenCandleHooks(RavenCandleSpot spot, int index)
     {
@@ -99,15 +99,15 @@ internal sealed partial class RavenCandleHooks : Control
     internal int Index { get; }
     internal bool Lit { get; private set; }
     internal bool Smoking => _smokeAge >= 0;
+    internal bool ReducedMotion { get; set; }
 
     internal void SetLit(bool lit, bool animate)
     {
-        if (Lit == lit && (animate || (_strength == _target && !Smoking))) return;
+        if (Lit == lit && (animate || (_light == RavenCandleLight.Steady(lit) && !Smoking))) return;
         Lit = lit;
-        _target = lit ? 1 : 0;
         if (!animate)
         {
-            _strength = _target;
+            _light = RavenCandleLight.Steady(lit);
             _smokeAge = -1;
             if (_smoke is not null) _smoke.Visible = false;
             ApplyFlame(0);
@@ -116,43 +116,41 @@ internal sealed partial class RavenCandleHooks : Control
         {
             _smokeAge = -1;
             if (_smoke is not null) _smoke.Visible = false;
-            _strength = Math.Max(_strength, 0.12f);
+            _light = _light with { Flame = Math.Max(_light.Flame, 0.12f) };
             ApplyFlame(0);
         }
         else if (_smoke is not null)
         {
             _smokeAge = 0;
-            _smokeLife = 2.5 + 0.5 * (Index * 7 % 11) / 10.0;
         }
         QueueRedraw();
     }
 
     internal void Update(double time, double delta)
     {
-        _strength = Mathf.MoveToward(_strength, _target, (float)delta * (_target > _strength ? 4f : 9f));
-        ApplyFlame(time);
+        _light = _light.Advance(Lit, delta);
+        if (_light.Flame > 0 || _flame.Visible || _painted != _light) ApplyFlame(time);
         if (_smoke is null || _smokeAge < 0) return;
         _smokeAge += delta;
-        double life = _smokeAge / _smokeLife;
-        _smoke.Visible = life < 1;
-        if (life >= 1) { _smokeAge = -1; return; }
-        float grow = (float)Math.Min(1, life / 0.45);
-        _smoke.Scale = new Vector2(0.35f + 0.65f * grow, 0.1f + 0.9f * grow);
-        _smokeMaterial!.SetShaderParameter("frame", _smokeAge * 30);
-        _smokeMaterial.SetShaderParameter("strength", Math.Min(1, _smokeAge / 0.095) * (life < 0.55 ? 1 : Math.Max(0, (1 - life) / 0.45)));
+        _smoke.Visible = _smokeAge < RavenCandleLightHooks.SmokeLife(Index, ReducedMotion);
+        if (!_smoke.Visible) { _smokeAge = -1; return; }
+        var smoke = RavenCandleLightHooks.Smoke(_smokeAge, Index, ReducedMotion);
+        _smoke.Scale = smoke.Scale;
+        _smokeMaterial!.SetShaderParameter("frame", smoke.Frame);
+        _smokeMaterial.SetShaderParameter("strength", smoke.Opacity);
     }
 
     private void ApplyFlame(double time)
     {
-        float flicker = RavenCandleArtHooks.Flicker(time, Index);
-        _glow.Modulate = RavenCandleArtHooks.GlowColor(_strength, flicker);
-        _flame.Visible = _strength > 0.01f;
-        _flame.Scale = Vector2.One * (0.4f + 0.6f * _strength);
-        _flameMaterial.SetShaderParameter("frame", RavenCandleArtHooks.FlameFrame(time, Index));
-        _flameMaterial.SetShaderParameter("strength", _strength);
+        float flicker = RavenCandleArtHooks.Flicker(time, Index, ReducedMotion);
+        _glow.Modulate = RavenCandleArtHooks.GlowColor(_light.Flame, flicker);
+        _flame.Visible = _light.Flame > 0.01f;
+        _flame.Scale = Vector2.One * (0.4f + 0.6f * _light.Flame);
+        _flameMaterial.SetShaderParameter("frame", RavenCandleArtHooks.FlameFrame(time, Index, ReducedMotion));
+        _flameMaterial.SetShaderParameter("strength", _light.Flame);
         _flameMaterial.SetShaderParameter("flicker", flicker);
         // The painted body (wax warmth, local light, ember) only changes with strength.
-        if (_strength != _painted) QueueRedraw();
+        if (_light != _painted) QueueRedraw();
     }
 
     private TextureRect Sheet(Texture2D texture, ShaderMaterial material, Rect2 rect, Vector2 pivot)
@@ -169,7 +167,7 @@ internal sealed partial class RavenCandleHooks : Control
 
     private void Paint()
     {
-        _painted = _strength;
-        RavenCandleArtHooks.Paint(new RavenPen(new RavenCanvasPainter(this)), _spot, Size, Index, _strength);
+        _painted = _light;
+        RavenCandleArtHooks.Paint(new RavenPen(new RavenCanvasPainter(this)), _spot, Size, Index, _light.Flame, _light.Heat);
     }
 }

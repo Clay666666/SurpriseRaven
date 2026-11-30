@@ -80,6 +80,7 @@ internal sealed partial class RavenStageHooks : Control
 
     internal void OnHidden()
     {
+        _bird.ForgetPointer();
         _rewards.ClearHoverTips();
         Hud.OnHidden();
     }
@@ -108,8 +109,12 @@ internal sealed partial class RavenStageHooks : Control
         if (bannerScaleLimit > 0) scale = Math.Min(scale, bannerScaleLimit);
         _canvas.Scale = new Vector2(scale, scale / squash);
         _canvas.Position = (Size - Design * _canvas.Scale) / 2;
-        foreach (var candle in _candles) candle.Update(_time, delta);
-        _bird.Update(_time, delta);
+        foreach (var candle in _candles)
+        {
+            candle.ReducedMotion = ReducedMotion;
+            candle.Update(_time, delta);
+        }
+        _bird.Update(_time, delta, IsVisibleInTree() && _canInteract());
         _rewards.Update(_time);
         if (_timeline is not null && _plan is { } plan)
             foreach (var cue in _timeline.Advance(delta))
@@ -120,7 +125,10 @@ internal sealed partial class RavenStageHooks : Control
     internal void SetCandles(int lights)
     {
         for (int i = 0; i < _candles.Count; i++)
-            _candles[i].SetLit(i >= 6 || i < lights, false);
+        {
+            _candles[i].ReducedMotion = ReducedMotion;
+            _candles[i].SetLit(RavenCandleLightHooks.IsLit(i, lights), false);
+        }
     }
 
     private void IgniteEarnedCandles(RavenRoundPlan plan)

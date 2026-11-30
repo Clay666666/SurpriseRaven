@@ -114,7 +114,15 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
         pen.Fill([new(-72, -55), new(-59, -59), new(-50, -55), new(-57, -50), new(-67, -48),
             new(-76, -45), new(-71, -50), new(-77, -49)], Shadow);
+        // Short nasal bristles break the hard seam where the cheek overlaps the bill.
+        var bristle = Plumage.Lerp(Indigo, 0.42f);
+        pen.Stroke([new(-69, -52.3f), new(-73.4f, -51.5f), new(-78.5f, -49.4f)], bristle, 1.2f);
+        pen.Stroke([new(-70, -49.6f), new(-74, -47.4f), new(-77, -46.1f)], bristle, 0.95f);
+        // The orbital ridge and lower cheek catch different sides of the lamp light.
         pen.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
+        pen.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
+            CandleRim.Darkened(0.22f), 1.1f);
+        pen.Stroke([new(-54, -43.5f), new(-49, -46.1f), new(-45, -45.4f)], Indigo, 1.35f);
         RavenBirdEyeHooks.Paint(pen, pose.Blink, pupilOffset);
     }
 

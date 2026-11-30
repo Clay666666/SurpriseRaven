@@ -111,7 +111,12 @@ internal sealed partial class RavenLampPanelHooks
     private void Submit(MegaCrit.Sts2.Core.Models.RelicModel relic, Vector2 point, long revision)
     {
         if (_stage is not null) _stage.Stake(relic, point, revision);
-        else RunOperation(async () => { await RavenServiceHooks.SubmitStakeAsync(_player, relic, revision); });
+        else RunOperation(async () =>
+        {
+            if (await RavenServiceHooks.SubmitStakeAsync(_player, relic, revision) is not null
+                && !_closed && GodotObject.IsInstanceValid(_fallbackTarget))
+                _fallbackTarget!.Accept(RavenMotionPrefsHooks.Reduced);
+        });
     }
 }
 

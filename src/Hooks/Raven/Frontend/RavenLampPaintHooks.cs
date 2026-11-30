@@ -10,7 +10,7 @@ internal static class RavenLampPaintHooks
     private static readonly Color Iron = new(0.19f, 0.22f, 0.27f), Edge = new(0.41f, 0.47f, 0.51f), Deep = new(0.09f, 0.1f, 0.14f);
     private static readonly Color Copper = new(0.6f, 0.37f, 0.21f), Worn = new(0.88f, 0.67f, 0.43f), Patina = new(0.27f, 0.39f, 0.38f);
     private static readonly Color StoneFace = new(0.25f, 0.255f, 0.29f), StoneDark = new(0.12f, 0.125f, 0.15f);
-    private static readonly Color StoneTop = new(0.33f, 0.33f, 0.36f), StoneLit = new(0.5f, 0.41f, 0.32f);
+    private static readonly Color StoneTop = new(0.33f, 0.33f, 0.36f);
     private static readonly Color Glass = new(0.14f, 0.19f, 0.23f), Joint = new(0, 0, 0, 0.4f);
     private static readonly (float Half, float Top, float Bottom)[] Steps = [(250, 828, 870), (190, 790, 828), (132, 754, 790)];
     // All pane shapes are relative to the apex. The central lancet leaves the wick and flame visible.
@@ -28,10 +28,6 @@ internal static class RavenLampPaintHooks
     internal static void Paint(RavenPen pen)
     {
         Platform(pen);
-        // Offering ring.
-        pen.Stroke(Ellipse(RavenLayout.Altar, 128, 30), new Color(Gold, 0.55f), 3);
-        for (int i = 0; i < 24; i += 2)
-            pen.Stroke(Ellipse(RavenLayout.Altar, 112, 24, 4, i * Mathf.Tau / 24, (i + 1) * Mathf.Tau / 24), new Color(Gold, 0.35f), 2);
         foreach (var (half, top, bottom) in Steps) Step(pen, half, top, bottom);
         var post = pen.At(new Vector2(960, 0));
         Mast(post);
@@ -50,9 +46,11 @@ internal static class RavenLampPaintHooks
     {
         if (strength <= 0.004f) return;
         var window = pen.At(new Vector2(x, GlassTop));
-        window.Ramp(Cage, new Color(0.76f, 0.41f, 0.17f, 0.75f * strength), new Color(0.81f, 0.52f, 0.23f, 0.53f * strength), new(-28, 12), new(25, 80));
-        window.Ramp(Lancet, new Color(1f, 0.64f, 0.25f, 0.66f * strength), new Color(1f, 0.86f, 0.53f, 0.82f * strength), new(0, 3), new(0, 64));
-        window.Glow(new Vector2(0, 45), new Vector2(20, 28), new Color(1f, 0.85f, 0.5f, 0.46f * strength), 16);
+        window.Ramp(Cage, new Color(0.68f, 0.36f, 0.14f, 0.24f * strength), new Color(0.88f, 0.55f, 0.26f, 0.66f * strength), new(0, 12), new(0, 80));
+        window.Ramp(Lancet, new Color(0.91f, 0.56f, 0.22f, 0.34f * strength), new Color(1f, 0.82f, 0.49f, 0.74f * strength), new(0, 8), new(0, 67));
+        window.Glow(new(0, 53), new(22, 32), new Color(1f, 0.84f, 0.47f, 0.65f * strength), 16);
+        window.Stroke([new(-28, 84), new(-17, 92), new(-6, 96)], new Color(Worn, 0.86f * strength), 2.4f);
+        window.Stroke([new(9, 95), new(18, 91), new(23, 87)], new Color(Copper, 0.75f * strength), 2);
     }
 
     // Lead lines and the sliver of moonlight sit in front of the wax; neither covers the flame.
@@ -75,7 +73,6 @@ internal static class RavenLampPaintHooks
         pen.Stroke(Ellipse(new Vector2(960, 905), 714, 122, 40, Mathf.Pi + 0.2f, Mathf.Tau - 0.2f), new Color(Moon, 0.16f), 3);
         pen.Fill(Ellipse(new Vector2(960, 896), 690, 112), new Color(0.15f, 0.16f, 0.19f));
         pen.Glow(new Vector2(960, 880), new Vector2(620, 98), new Color(0.29f, 0.3f, 0.34f), 40);
-        pen.Glow(new Vector2(960, 862), new Vector2(430, 66), new Color(Warm, 0.1f), 32);
         // Flagstones: a concentric groove and radial seams, each with a faint lit lower edge.
         pen.Stroke(Ellipse(new Vector2(960, 900), 590, 90, 64), new Color(0, 0, 0, 0.2f), 2);
         pen.Stroke(Ellipse(new Vector2(960, 902), 590, 90, 64, 0.15f, Mathf.Pi - 0.15f), new Color(0.45f, 0.46f, 0.52f, 0.1f), 1.5f);
@@ -85,7 +82,7 @@ internal static class RavenLampPaintHooks
             pen.Stroke(seam, new Color(0, 0, 0, 0.22f), 2);
             pen.Stroke([seam[0] + new Vector2(2, 0), seam[1] + new Vector2(2, 0)], new Color(0.45f, 0.46f, 0.52f, 0.1f), 1.5f);
         }
-        pen.Stroke(Ellipse(new Vector2(960, 896), 690, 112, 64, 0.1f, Mathf.Pi - 0.1f), new Color(Warm, 0.18f), 4);
+        pen.Stroke(Ellipse(new Vector2(960, 896), 690, 112, 64, 0.1f, Mathf.Pi - 0.1f), new Color(Moon, 0.13f), 3);
     }
 
     private static void Step(RavenPen pen, float half, float top, float bottom)
@@ -98,9 +95,9 @@ internal static class RavenLampPaintHooks
             pen.Stroke([new(x, top + 11), new(x, bottom - 3)], Joint, 2);
             pen.Stroke([new(x + 2, top + 12), new(x + 2, bottom - 4)], new Color(StoneTop, 0.3f), 1);
         }
-        // Top face: candlelight pools at both ends, where the candles stand.
+        // Moonlit base. Each candle paints its own warm reflection when lit.
         float[] xs = [960 - half + 4, 960 - half * 0.45f, 960, 960 + half * 0.45f, 960 + half - 4];
-        Color[] cs = [StoneLit, StoneTop, StoneTop.Darkened(0.08f), StoneTop, StoneLit];
+        Color[] cs = [StoneTop.Lightened(0.05f), StoneTop, StoneTop.Darkened(0.08f), StoneTop, StoneTop.Lightened(0.05f)];
         for (int i = 0; i < 4; i++)
             pen.Shade([new(xs[i], top + 3), new(xs[i + 1], top + 3), new(xs[i + 1], top + 10), new(xs[i], top + 10)], [cs[i], cs[i + 1], cs[i + 1], cs[i]]);
         pen.Stroke([new(960 - half + 4, top + 10.5f), new(960 + half - 4, top + 10.5f)], Joint, 1.5f);

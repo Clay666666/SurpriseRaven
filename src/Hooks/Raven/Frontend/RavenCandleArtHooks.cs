@@ -42,14 +42,15 @@ internal static class RavenCandleArtHooks
     }
 
     // Restrained halo flicker from two incommensurate sines; the flame core breathes with the same value.
-    internal static float Flicker(double time, int index) =>
-        0.94f + 0.035f * Mathf.Sin((float)time * 7.3f + index) + 0.025f * Mathf.Sin((float)time * 12.9f + 2.1f * index);
-    internal static double FlameFrame(double time, int index) => time * FlameFps + index * 7;
+    internal static float Flicker(double time, int index, bool reduced = false) => reduced ? 0.94f :
+        0.94f + 0.029f * Mathf.Sin((float)time * 6.3f + index) + 0.017f * Mathf.Sin((float)time * 11.9f + 2.1f * index);
+    internal static double FlameFrame(double time, int index, bool reduced = false) => (reduced ? 0 : time * FlameFps) + index * 7;
     internal static Color GlowColor(float strength, float flicker) => new(Warm.R, Warm.G * 0.95f, Warm.B, 0.55f * strength * flicker);
 
-    internal static void Paint(RavenPen pen, RavenCandleSpot spot, Vector2 nodeSize, int index, float strength)
+    internal static void Paint(RavenPen pen, RavenCandleSpot spot, Vector2 nodeSize, int index, float strength, float? heat = null)
     {
         float s = Mathf.Clamp(strength, 0, 1);
+        float wax = Mathf.Clamp(heat ?? strength, 0, 1);
         Vector2 foot = new(nodeSize.X / 2, nodeSize.Y), flip = new(spot.Base.X < 960 ? -1 : 1, 1);
         var local = pen.With(new Transform2D(0, flip, 0, foot));
         switch (spot.Kind)
@@ -58,16 +59,17 @@ internal static class RavenCandleArtHooks
                 var design = pen.With(new Transform2D(0, foot - spot.Base));
                 float floor = RavenLampPaintHooks.GlassBottom - 2;
                 RavenLampPaintHooks.LanternLight(design, spot.Base.X, s);
-                Wax(design.With(new Transform2D(0, flip, 0, new Vector2(spot.Base.X, floor))), 12, floor - spot.Base.Y, index, s, false);
+                Wax(design.With(new Transform2D(0, flip, 0, new Vector2(spot.Base.X, floor))), 12, floor - spot.Base.Y, index, wax, false);
                 RavenLampPaintHooks.LanternSheen(design, spot.Base.X);
                 break;
             case RavenCandleKind.Brass:
                 Stick(local, s);
-                Wax(local.With(new Transform2D(0, new Vector2(0, -StandHeight))), spot.Width, spot.Height, index, s, false);
+                Wax(local.With(new Transform2D(0, new Vector2(0, -StandHeight))), spot.Width, spot.Height, index, wax, false);
                 Socket(local, spot.Width / 2 + 3, s);
                 break;
             default:
-                Wax(local, spot.Width, spot.Height, index, s, true);
+                RavenCandleLightHooks.StoneReflection(local, s);
+                Wax(local, spot.Width, spot.Height, index, wax, true);
                 break;
         }
     }
@@ -99,6 +101,10 @@ internal static class RavenCandleArtHooks
         pen.Fill([P(0.46f, 0.06f), body[2], body[3], body[4], body[5], body[6], body[7], P(0.13f, 0.993f),
             P(0.42f, 0.84f), P(0.22f, 0.67f), P(0.52f, 0.39f)], shade);
         pen.Fill([P(-0.69f, 0.26f), P(-0.42f, 0.33f), P(-0.50f, 0.61f), P(-0.65f, 0.74f)], light);
+        // Thin wax below the pool transmits amber light. It falls away before the opaque base.
+        if (strength > 0.004f)
+            pen.Ramp([P(-0.80f, 0.07f), P(0.78f, 0.07f), P(0.53f, 0.32f), P(-0.43f, 0.42f)],
+                new Color(1f, 0.63f, 0.24f, 0.64f * strength), new Color(Ember, 0), P(0, 0.07f), P(0, 0.40f));
         pen.Stroke(body, Ink, w < 16 ? 1.6f : 2.8f, true);
         MeltedRim(pen, r, h, index, strength, face, shade, light);
     }
