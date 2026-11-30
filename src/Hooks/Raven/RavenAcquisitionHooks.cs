@@ -2,6 +2,8 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Runs;
+using System.Runtime.CompilerServices;
 
 namespace SurpriseRaven.Hooks.Raven;
 
@@ -10,12 +12,20 @@ namespace SurpriseRaven.Hooks.Raven;
     new[] { typeof(RelicModel), typeof(Player), typeof(int) })]
 internal static class RavenAcquisitionHooks
 {
+    private sealed class AcquisitionCount { internal int Pending; }
+    private static readonly ConditionalWeakTable<IRunState, AcquisitionCount> SharedCounts = new();
+    internal static bool HasPendingSharedAcquisition =>
+        RunManager.Instance.DebugOnlyGetState() is { } run && SharedCounts.TryGetValue(run, out var count)
+        && Volatile.Read(ref count.Pending) > 0;
+
     internal sealed class AcquisitionScope
     {
         private int _finished;
         private readonly Action _finish;
 
         internal bool IsDirectNeowAncient { get; }
+        internal bool Shared { get; init; }
+        internal bool Suppressed { get; init; }
         internal long Generation { get; } = RavenServiceHooks.Generation;
 
         internal AcquisitionScope(Action? finish = null, bool isDirectNeowAncient = false)
@@ -35,6 +45,16 @@ internal static class RavenAcquisitionHooks
     private static bool RavenObtainPrefix(Player player, RelicModel relic, out AcquisitionScope? __state,
         ref Task<RelicModel> __result)
     {
+        if (RavenSharedNetworkHooks.IsMultiplayer && ReferenceEquals(RunManager.Instance.DebugOnlyGetState(), player.RunState))
+        {
+            var count = SharedCounts.GetValue(player.RunState, static _ => new AcquisitionCount());
+            bool observe = !RavenSharedNetworkHooks.SuppressAcquisitions;
+            bool neowGift = observe && RavenAcquisitionSourceHooks.CaptureSharedNeowAncient(player, relic);
+            Interlocked.Increment(ref count.Pending);
+            __state = new AcquisitionScope(() => Interlocked.Decrement(ref count.Pending), neowGift)
+                { Shared = true, Suppressed = !observe };
+            return true;
+        }
         bool live = RavenServiceHooks.BindLivePlayer(player);
         if (live && !RavenNativeRelicOfferHooks.CanClaimNative(player, relic, includePurchases: false))
         {
@@ -55,7 +75,11 @@ internal static class RavenAcquisitionHooks
     {
         if (__state is null) return;
         __result = ObserveObtain(__result,
-            obtained => RavenServiceHooks.OnObtained(player, obtained, __state.IsDirectNeowAncient), __state);
+            obtained =>
+            {
+                if (__state.Shared) RavenSharedNetworkHooks.ObserveObtain(player, obtained, __state.IsDirectNeowAncient);
+                else RavenServiceHooks.OnObtained(player, obtained, __state.IsDirectNeowAncient);
+            }, __state);
     }
 
     internal static async Task<RelicModel> ObserveObtain(
@@ -67,7 +91,7 @@ internal static class RavenAcquisitionHooks
             var obtained = await original;
             try
             {
-                if (scope.Generation == RavenServiceHooks.Generation) notify(obtained);
+                if (!scope.Suppressed && (scope.Shared || scope.Generation == RavenServiceHooks.Generation)) notify(obtained);
             }
             catch (Exception error)
             {

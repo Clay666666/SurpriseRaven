@@ -263,6 +263,14 @@ def workshop_files(template, workspace, content, version, states):
 def player_zip(root, content, version, zh, en):
     name = f"{MOD}-{version}.zip"
     notes = f"# 惊喜渡鸦 / SurpriseRaven {version}\n\nWindows Steam · RitsuLib {RUNTIME}\n\n{zh}\n\n{en}\n"
+    if version == "0.4.9":
+        notes += ("\n联机时，每位玩家须启用同一份 0.4.9。有人拾取合格遗物后，全队共用一次路灯机会。"
+                  "每轮先拖动的人献祭，投入者可以领取产物或放弃优先。其他队友都表态后，多人想要时按宝箱规则猜拳。"
+                  "原件只归投入者，额外三选一只发一件。投入者断线 30 秒后，队友可以报名。\n"
+                  "\nUse this same 0.4.9 build on every peer. Each qualifying pickup gives the party one shared visit. "
+                  "The first player to start a drag offers a relic. They can claim the reward or pass it to their teammates. "
+                  "After everyone responds, contested rewards use the chest tiebreak. Originals stay with their owner, "
+                  "and a bonus draft awards one item. A disconnected contributor has 30 seconds to reconnect.\n")
     (root / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     install_zh = "订阅并启用完整工坊版 RitsuLib，退出游戏，把 ZIP 中的 mods 文件夹复制到游戏目录。通过工坊订阅惊喜渡鸦时只保留一份。"
     install_en = ("Subscribe to the full RitsuLib Workshop runtime and enable it. Close the game, then copy the mods folder "

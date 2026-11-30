@@ -7,6 +7,22 @@ using MegaCrit.Sts2.Core.Nodes.Relics;
 
 namespace SurpriseRaven.Hooks.Raven;
 
+internal sealed partial class RavenNativeDragHooks
+{
+    private void ShowPreview()
+    {
+        Dragging = true;
+        _ghost.Texture = _relic!.Icon;
+        _ghost.Visible = true;
+    }
+
+    private void PositionPreview(Vector2 point)
+    {
+        if (_previewLayer is null) return;
+        _ghost.Position = _previewLayer.GetGlobalTransformWithCanvas().AffineInverse() * point - _ghost.Size / 2;
+    }
+}
+
 // Both private fields and both patch signatures verified against the 111 and 113 assemblies.
 internal static class RavenNativeDragInputHooks
 {

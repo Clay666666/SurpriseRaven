@@ -15,6 +15,7 @@ internal sealed partial class RavenRewardsHooks : Control
     private TextureRect? _stake;
     private RavenRewardEntryHooks? _hovered;
     private bool _interactive;
+    private IReadOnlyCollection<int>? _sharedChoices;
 
     internal RavenRewardsHooks(IRunState? runState = null, Func<NTreasureRoomRelicHolder?>? nativeFactory = null)
     {
@@ -110,6 +111,14 @@ internal sealed partial class RavenRewardsHooks : Control
 
     internal void PickupHovered() { if (_hovered is not null) RequestPickup(_hovered); }
 
+    internal void SetSharedChoices(IReadOnlyCollection<int> choices)
+    {
+        _sharedChoices = choices;
+        _interactive = choices.Count > 0;
+        foreach (var entry in _entries)
+            entry.Slot.Interactive = entry.Request.Kind == RavenPickupKind.Candidate && choices.Contains(entry.Request.CandidateIndex);
+    }
+
     internal void ClearHoverTips()
     {
         foreach (var entry in _entries) entry.Slot.ClearHover();
@@ -119,6 +128,8 @@ internal sealed partial class RavenRewardsHooks : Control
     private void RequestPickup(RavenRewardEntryHooks entry)
     {
         if (!Interactive || !IsVisibleInTree() || !CanInteract() || !_entries.Contains(entry)) return;
+        if (_sharedChoices is not null && (entry.Request.Kind != RavenPickupKind.Candidate
+            || !_sharedChoices.Contains(entry.Request.CandidateIndex))) return;
         Interactive = false;
         PickupRequested?.Invoke(entry.Request);
     }

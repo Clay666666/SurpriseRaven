@@ -85,7 +85,7 @@ internal sealed partial class RavenHudHooks : Control
             _panel.Position = new Vector2(_panel.Position.X, top);
     }
 
-    internal void OnShown()
+    internal void OnShown(bool showBack = true)
     {
         try
         {
@@ -95,7 +95,8 @@ internal sealed partial class RavenHudHooks : Control
                 _banner.ChangeText("渡鸦路灯");
                 _banner.AnimateIn();
             }
-            _back?.Enable();
+            if (showBack) _back?.Enable();
+            else { _back?.Disable(); ExitControl.Hide(); }
         }
         catch (Exception error) { Logger.Log($"[Raven] Native HUD widgets failed: {error.Message}"); }
     }
