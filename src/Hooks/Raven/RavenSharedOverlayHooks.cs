@@ -25,6 +25,13 @@ internal static class RavenSharedOverlayHooks
             || run.MerchantRoom?.Inventory?.IsOpen == true
             || RunManager.Instance.TreasureRoomRelicSynchronizer?.CurrentRelics is not null
             || run.TreasureRoom is { } treasure && TreasurePicking.GetValue(treasure) is true) return false;
+        if (NEventRoom.Instance is not null && !RavenSharedMapGateHooks.HasDeferredProceed)
+        {
+            var localEvent = RunManager.Instance.EventSynchronizer?.Events.FirstOrDefault(
+                e => ReferenceEquals(e.Owner, RavenSharedNetworkHooks.LocalPlayer));
+            if (localEvent is null || !localEvent.IsFinished && (localEvent.CurrentOptions.Count == 0
+                || localEvent.CurrentOptions.Any(option => !option.IsProceed))) return false;
+        }
         return stack.ScreenCount == 0
             || stack.Peek() is NRewardsScreen rewards && (rewards.IsComplete || RavenSharedMapGateHooks.HasDeferredProceed);
     }

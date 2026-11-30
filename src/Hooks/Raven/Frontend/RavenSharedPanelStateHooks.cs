@@ -71,7 +71,7 @@ internal sealed partial class RavenSharedPanelHooks
         if (state.LastFight.Length > 0) message = state.LastFight;
         _stage.Hud.SetMessage(message);
         _stage.Hud.SetCaption(Caption(state, first, winner, publicVote, seconds));
-        RavenFocusHooks.FocusDefault(this, DefaultFocusedControl);
+        if (CanInput()) RavenFocusHooks.FocusDefault(this, DefaultFocusedControl);
     }
 
     private RavenRoundPlan BuildPlan(RavenSharedState state, RavenPendingRound offer)
