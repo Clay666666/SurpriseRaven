@@ -10,9 +10,9 @@
 
 **此前的音效更新** 修复保存并重载后路灯无法重开，增强点灯音效。离线试听页可对照全部声音场景。
 
-**0.4.8 本地候选**使用 RitsuLib 0.6.16。同一份 DLL 已通过稳定版 0.111.1 和公开测试版 0.114.0 的离线接口与补丁核验，实际游戏运行待验。
+**0.4.8** 使用 RitsuLib 0.6.16。同一份 DLL 已通过稳定版 0.111.1 和公开测试版 0.114.0 的静态检查与隔离 headless 测试，待用户 GUI 验收。
 
-**上一个公开下载 0.4.7**　[玩家安装包（ZIP）](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [发布说明与校验值](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
+**下载 0.4.8**　[玩家安装包（ZIP）](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.8/SurpriseRaven-0.4.8.zip) · [发布说明与校验值](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.8)
 
 ## 安装与升级（0.4.8）
 
@@ -41,7 +41,7 @@ Slay the Spire 2/
 
 | 遇到的问题 | 检查方法 |
 | --- | --- |
-| 下载的 ZIP 里只有源码，找不到 DLL 或 PCK | 使用本地归档中的 SurpriseRaven-0.4.8.zip 玩家包。 |
+| 下载的 ZIP 里只有源码，找不到 DLL 或 PCK | 使用发行页 Assets 中的 SurpriseRaven-0.4.8.zip 玩家包。 |
 | Mod 列表里没有惊喜渡鸦 | 查找 `mods/SurpriseRaven/SurpriseRaven.json`。同一层应有 DLL 和 PCK。若多解压了一层 ZIP 名或 `mods`，把 `SurpriseRaven` 文件夹移到游戏的 `mods` 直属目录。 |
 | 依赖缺失或进游戏时报加载错误 | 查看游戏版本，确认完整工坊版 RitsuLib 0.6.16 已安装并启用。Mod 清单里的依赖 ID 是 `STS2-RitsuLib`。若从开发版升级，同时检查旧目录已移出。 |
 | 获得遗物后没有弹出路灯 | 先确认是单人模式、遗物稀有度符合条件，并完成当前的战斗或奖励选择。需要定位问题时，可在游戏用户数据目录的 `logs/mod_log.txt` 搜索 `Hooks active` 和 `[Raven]`，并对照同目录的 `godot.log`。 |

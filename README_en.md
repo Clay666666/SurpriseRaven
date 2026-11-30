@@ -10,9 +10,9 @@ The previous audio update restores the lamp after a reload and includes louder c
 
 SurpriseRaven adds a relic exchange to single-player *Slay the Spire 2*. When you obtain a qualifying relic, a raven offers you a chance to gamble a relic you already own. It might bring back a better one, or swallow your offering.
 
-**Local candidate 0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks for stable 0.111.1 and public-beta 0.114.0. In-game verification is pending.
+**0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks and isolated headless tests on stable 0.111.1 and public-beta 0.114.0. Manual GUI validation is pending.
 
-**Previous public download (0.4.7)**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.7/SurpriseRaven-0.4.7.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.7)
+**Download 0.4.8**　[Player ZIP](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.8/SurpriseRaven-0.4.8.zip) · [Release notes and checksum](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.8)
 
 ## Installing or upgrading to 0.4.8
 
@@ -41,7 +41,7 @@ Slay the Spire 2/
 
 | Symptom | What to check |
 | --- | --- |
-| The ZIP contains source code with no DLL or PCK | Extract the SurpriseRaven-0.4.8.zip player package from the local archive. |
+| The ZIP contains source code with no DLL or PCK | Extract SurpriseRaven-0.4.8.zip from the release assets. |
 | SurpriseRaven is missing from the mod list | Look for `mods/SurpriseRaven/SurpriseRaven.json`. The DLL and PCK belong beside it. Move the folder up if extraction added another `mods` folder or ZIP-name folder. |
 | Missing dependency or startup error | Check the game version and that the full RitsuLib 0.6.16 Workshop package is installed and enabled. Its manifest ID is `STS2-RitsuLib`. On upgrades, check that the old development folder was moved out. |
 | The lamp didn't open | Check the relic tier and finish the current combat or reward selection in single-player. For diagnostics, search for `Hooks active` and `[Raven]` in `logs/mod_log.txt` under the game's user data directory. The engine log is `logs/godot.log` in the same location. |
