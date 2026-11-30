@@ -6,7 +6,7 @@ namespace SurpriseRaven.Hooks.Raven;
 // All parts are painted around the pivots of the existing side-view rig.
 internal static class RavenBirdArtHooks
 {
-    internal static readonly Vector2 BeakTip = new(-106, -40), CarryPoint = new(-97, -31), Feet = new(-8, 46);
+    internal static readonly Vector2 BeakTip = new(-106, -40), Feet = new(-8, 46);
     internal static readonly Color Plumage = new(0.105f, 0.112f, 0.185f), Shadow = new(0.055f, 0.051f, 0.09f);
     internal static readonly Color Indigo = new(0.215f, 0.244f, 0.365f), Sheen = new(0.37f, 0.47f, 0.57f);
     private static readonly Color CandleRim = new(0.57f, 0.37f, 0.26f), Foot = new(0.33f, 0.29f, 0.32f);
@@ -52,20 +52,25 @@ internal static class RavenBirdArtHooks
     internal static Transform2D HeadTransform(float rotation) =>
         new Transform2D(rotation, Neck) * new Transform2D(0, -Neck);
 
+    internal static Transform2D HeadTransform(in RavenBirdPose pose) =>
+        new Transform2D(pose.Head, new Vector2(1 - 0.56f * pose.Yaw, 1), 0, Neck + pose.NeckOffset)
+        * new Transform2D(0, -Neck);
+
     internal static void Paint(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset = default)
     {
+        if (pose.TurnFront > 0.02f) RavenBirdTurnArtHooks.Paint(pen, pose);
         bool spread = pose.Flight >= 0.35f;
         if (spread) RavenBirdWingArtHooks.Paint(pen, pose, far: true);
-        Legs(pen.With(new Transform2D(0, new Vector2(9, -1))), pose, Foot.Darkened(0.4f));
+        Legs(pen.With(new Transform2D(0, new Vector2(9, -1))), pose, Foot.Darkened(0.4f), pose.FarFootLift);
         PaintTail(pen.Around(TailRoot, pose.Tail));
         pen.Ramp(Torso, Indigo, Shadow, new Vector2(-5, -32), new Vector2(-18, 26));
         pen.Fill([new(-45, -11), new(-32, 1), new(-36, -8), new(-19, 5), new(-9, 8), new(-17, 11),
             new(4, 16), new(-4, 19), new(15, 19), new(-10, 24), new(-31, 18), new(-41, 8)], Plumage);
         pen.Fill([new(-43, 3), new(-34, 15), new(-22, 20), new(-28, 19), new(-16, 24), new(-33, 19)], CandleRim);
         pen.Stroke(Torso, Ink, 3, true);
-        Legs(pen, pose, Foot);
+        Legs(pen, pose, Foot, pose.FootLift);
         if (!spread) PaintFoldedWing(pen.Around(Shoulder, -0.12f * pose.Ruffle - 0.3f * pose.Flight));
-        PaintHead(pen.With(HeadTransform(pose.Head)), pose, pupilOffset);
+        PaintHead(pen.With(HeadTransform(pose)), pose, pupilOffset);
         if (spread) RavenBirdWingArtHooks.Paint(pen, pose, far: false);
     }
 
@@ -109,21 +114,24 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
         pen.Fill([new(-72, -55), new(-59, -59), new(-50, -55), new(-57, -50), new(-67, -48),
             new(-76, -45), new(-71, -50), new(-77, -49)], Shadow);
+        pen.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
         RavenBirdEyeHooks.Paint(pen, pose.Blink, pupilOffset);
     }
 
     private static readonly (Vector2 Tucked, Vector2 Standing)[] Toes =
         [(new(29, 26), new(-25, 44.5f)), (new(31, 23), new(-19, 46.5f)), (new(28, 20), new(-11, 46)), (new(20, 19), new(5, 44.5f))];
 
-    private static void Legs(RavenPen pen, in RavenBirdPose pose, Color color)
+    private static void Legs(RavenPen pen, in RavenBirdPose pose, Color color, float footLift)
     {
         float stand = pose.Flight < 0.35f ? 1 : pose.Legs;
         Vector2 hip = new Vector2(4, 20).Lerp(new(-4, 20), stand), ankle = new Vector2(24, 22).Lerp(new(-7, 41), stand);
+        var step = new Vector2(3 * footLift, -7 * footLift);
+        ankle += step * 0.72f;
         pen.Stroke([hip, ankle], Ink, 4.8f);
         pen.Stroke([hip + new Vector2(-0.7f, 0), ankle], color, 2.9f);
         foreach (var (tucked, standing) in Toes)
         {
-            var tip = tucked.Lerp(standing, stand);
+            var tip = tucked.Lerp(standing, stand) + step;
             var knuckle = ankle.Lerp(tip, 0.55f) + new Vector2(0, stand * 1.6f);
             pen.Stroke([ankle, knuckle, tip], Ink, 3.3f);
             pen.Stroke([ankle, knuckle, tip], color, 2);

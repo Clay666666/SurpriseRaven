@@ -7,9 +7,10 @@ internal static class RavenBirdEyeHooks
 {
     internal static readonly Vector2 Center = new(-63, -53);
     private static readonly Vector2[] Aperture = RavenPen.Curve(
-        [new(-68, -53), new(-65, -56), new(-59, -55), new(-57.5f, -54), new(-61, -50), new(-65, -50)], 3);
-    private static readonly Vector2[] Pupil = Ellipse(Center, 2.1f, 2.7f, 12)[..^1];
-    private static readonly Vector2[] Glint = Ellipse(Center + new Vector2(-1, -1.3f), 1.1f, 1.1f, 8)[..^1];
+        [new(-69.4f, -53), new(-65.7f, -56.9f), new(-60.2f, -56.1f), new(-56.9f, -54), new(-60.7f, -49.3f), new(-65.5f, -49.6f)], 3);
+    private static readonly Vector2[] Iris = Ellipse(Center, 2.8f, 2.7f, 16)[..^1];
+    private static readonly Vector2[] Pupil = Ellipse(Center, 1.8f, 2.0f, 12)[..^1];
+    private static readonly Vector2[] Glint = Ellipse(Center + new Vector2(-0.85f, -1), 0.88f, 0.8f, 8)[..^1];
     private static readonly (Vector2 Inward, float Clearance)[] Limits = EyeLimits();
     private const float PointerGain = 0.0125f;
 
@@ -35,15 +36,16 @@ internal static class RavenBirdEyeHooks
     internal static void Paint(RavenPen pen, float blink, Vector2 offset)
     {
         var lid = pen.With(new Transform2D(0, new Vector2(1, 1 - 0.88f * blink), 0, Center) * new Transform2D(0, -Center));
-        lid.Fill(Aperture, new Color(0.98f, 0.64f, 0.22f));
+        lid.Fill(Aperture, new Color(0.69f, 0.42f, 0.18f));
         var gaze = lid.At(offset);
+        gaze.Fill(Iris, new Color(0.37f, 0.205f, 0.091f));
         gaze.Fill(Pupil, Ink);
         if (blink < 0.5f) gaze.Fill(Glint, Cream);
     }
 
     private static (Vector2 Inward, float Clearance)[] EyeLimits()
     {
-        var marks = Pupil.Concat(Glint).ToArray();
+        var marks = Iris.Concat(Pupil).Concat(Glint).ToArray();
         var limits = new (Vector2, float)[Aperture.Length];
         for (int index = 0; index < Aperture.Length; index++)
         {

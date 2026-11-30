@@ -1,0 +1,43 @@
+using Godot;
+
+namespace SurpriseRaven.Hooks.Raven;
+
+internal sealed partial class RavenBirdMotion
+{
+    private double _contactAt = -1;
+    internal static Vector2 OfferingCenter => RavenLayout.Altar - new Vector2(0, 22);
+    internal Vector2 BeakPosition => Transform * RavenBirdArtHooks.HeadTransform(_pose) * RavenBirdArtHooks.BeakTip;
+    internal Vector2 CarryPosition => BeakPosition + new Vector2(0, 19 * Depth);
+
+    private void UpdateContactPose(float dt)
+    {
+        _pose.TurnFront = 1 - Mathf.Abs(Facing);
+        _pose.FootLift = _pose.FarFootLift = 0;
+        _pose.Yaw = Lag(_pose.Yaw, 0, dt, 0.08f);
+        _pose.Ruffle = _pose.Blink = 0;
+        _pose.NeckOffset = Vector2.Zero;
+        if (_contactAt < 0) return;
+
+        float relative = (float)(_flightTime - _contactAt);
+        float reach = Mathf.SmoothStep(-0.45f, -0.06f, relative) * (1 - Mathf.SmoothStep(0.02f, 0.32f, relative));
+        _pose.Head -= (_landing ? 0.36f : 0.50f) * reach;
+        _pose.NeckOffset = new Vector2(-7, 3) * reach;
+        if (_landing)
+        {
+            float release = Mathf.SmoothStep(-0.09f, 0, relative) * (1 - Mathf.SmoothStep(0.05f, 0.25f, relative));
+            _pose.Beak = Math.Max(_pose.Beak, 0.22f + 0.73f * release);
+            if (relative > 0.25f) _pose.Beak = 0;
+            return;
+        }
+        float open = Mathf.SmoothStep(-0.32f, -0.14f, relative) * (1 - Mathf.SmoothStep(-0.09f, 0, relative));
+        _pose.Beak = Math.Max(_pose.Beak, open * 0.9f + 0.16f * reach);
+        // The jaws meet the upper part of the resting icon. Track through the cue's
+        // sampling frame, then transfer its weight into the climb without snapping.
+        if (reach > 0 && Mathf.Abs(Facing) > 0.5f)
+        {
+            float grip = Mathf.SmoothStep(-0.155f, -0.035f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.19f, relative));
+            var correction = Transform.AffineInverse().BasisXform(OfferingCenter - CarryPosition).LimitLength(54);
+            _pose.NeckOffset += correction * grip;
+        }
+    }
+}

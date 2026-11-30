@@ -12,7 +12,7 @@ internal static class RavenMotionChecksHooks
     // Pre-polish baseline: uniform Catmull-Rom routes and a constant 6 Hz sine wingbeat.
     internal const float BeforeAwayLength = 2704, BeforeReturnLength = 2343, BeforeIntroLength = 2343, BeforeWingHz = 6;
     internal const float MaxSpeed = 1400, MaxAccel = 9000;
-    internal static readonly Vector2 StakeCenter = RavenLayout.Altar - new Vector2(0, 22);
+    internal static readonly Vector2 StakeCenter = RavenBirdMotion.OfferingCenter;
 
     internal static List<string> Run(RavenTimings timings, double fps, bool reduced, List<RavenFlightReport>? reports = null,
         Action<double, RavenBirdMotion>? frame = null)
@@ -36,8 +36,8 @@ internal static class RavenMotionChecksHooks
             foreach (var cue in timeline.Advance(dt))
             {
                 RavenBirdCuesHooks.Apply(bird, cue, timings);
-                if (cue == RavenCue.Grab) grab = bird.Transform * RavenBirdArtHooks.BeakTip;
-                if (cue == RavenCue.Drop) drop = bird.Transform * RavenBirdArtHooks.BeakTip;
+                if (cue == RavenCue.Grab) grab = bird.CarryPosition;
+                if (cue == RavenCue.Drop) drop = bird.CarryPosition;
                 if (cue == RavenCue.Landed) landedAt = clock;
             }
         }
@@ -57,7 +57,7 @@ internal static class RavenMotionChecksHooks
         track.End();
         if (!reduced)
         {
-            Check(grab is { } g && g.DistanceTo(StakeCenter) < 36, $"Beak reaches the offering at the grab cue ({grab}).");
+            Check(grab is { } g && g.DistanceTo(StakeCenter) < 6, $"Carried icon meets the resting offering at the grab cue ({grab}).");
             Check(drop is { X: > 860 and < 1180, Y: > 700 and < 880 }, $"Reward drops over the ring ({drop}).");
         }
         reports?.AddRange(track.Reports);

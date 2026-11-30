@@ -3,21 +3,26 @@ using Godot;
 namespace SurpriseRaven.Hooks.Raven;
 
 // Articulation of the painted raven: Flight blends perched (folded) into airborne (spread) wings.
-internal struct RavenBirdPose { internal float Flight, Lift, Fold, Head, Beak, Blink, Ruffle, Tail, Legs, Crouch; }
+internal struct RavenBirdPose { internal float Flight, Lift, Fold, Head, Yaw, Beak, Blink, Ruffle, Tail, Legs, Crouch, FootLift, FarFootLift, TurnFront; internal Vector2 NeckOffset; }
 
 // Engine-free raven motion shared by the stage and the offline preview. Wingbeats accumulate phase,
 // so frequency and amplitude changes never jump; body pitch, bob and facing follow the flight path.
-internal sealed class RavenBirdMotion
+internal sealed partial class RavenBirdMotion
 {
     internal const float CruiseHz = 3.6f, TakeoffHz = 4.0f, FlareHz = 2.4f, TurnRate = 9f;
     private readonly Random _random;
     private RavenFlightPath? _path;
     private bool _landing;
-    private double _flightTime, _idle, _caw, _crouch, _fade, _phase, _nextLook = 2, _nextBlink = 3, _nextRuffle = 7;
-    private float _amp, _mid, _hz = CruiseHz, _pitch, _speed, _accel, _lookTarget, _alphaFrom = 1, _alphaTo = 1, _bob;
+    private double _flightTime, _idle, _caw, _crouch, _fade, _phase, _nextBlink = 3, _nextRuffle = 7;
+    private float _amp, _mid, _hz = CruiseHz, _pitch, _speed, _accel, _alphaFrom = 1, _alphaTo = 1, _bob;
     private RavenBirdPose _pose;
 
-    internal RavenBirdMotion(Vector2 perch, int seed = 7919) { PerchPoint = Position = perch; _random = new Random(seed); }
+    internal RavenBirdMotion(Vector2 perch, int? seed = null)
+    {
+        PerchPoint = Position = perch;
+        _random = new Random(seed ?? Random.Shared.Next());
+        _quietTime = Next(6, 12);
+    }
 
     internal Vector2 PerchPoint { get; }
     internal Vector2 Position { get; private set; }
@@ -32,7 +37,7 @@ internal sealed class RavenBirdMotion
     internal RavenBirdPose Pose => _pose;
     internal float WingPhase => (float)_phase;
     internal float WingHz => _hz;
-    internal Vector2 Scale => new(Facing * Depth, Depth);
+    internal Vector2 Scale => new(MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing) * Depth, Depth);
     internal Transform2D Transform => new(Rotation, Scale, 0, Position);
 
     internal void Perch()
@@ -40,17 +45,31 @@ internal sealed class RavenBirdMotion
         // Already arriving at the perch: let the landing settle instead of snapping.
         if (Visible && _path is not null && _landing) return;
         if (Visible && _path is null && Position.DistanceTo(PerchPoint) < 4) return;
-        _path = null;
-        Visible = true;
-        Position = PerchPoint;
-        Depth = Alpha = Facing = 1;
-        Rotation = _pitch = _amp = 0;
-        _pose = default;
-        _idle = 0;
+        ResetToPerch();
     }
 
+    // A new shared snapshot can replace either half of a flight, including an
+    // in-place reduced-motion fade. It needs a visible settled pose this frame.
+    internal void ResetToPerch()
+    {
+        _path = null;
+        _landing = false;
+        _contactAt = -1;
+        _flightTime = _crouch = _caw = _idle = _phase = 0;
+        _amp = _mid = _bob = _pitch = _speed = _accel = Rotation = 0;
+        _fade = _alphaFrom = _alphaTo = 1;
+        _hz = CruiseHz;
+        Visible = true;
+        Depth = Alpha = Facing = 1;
+        Position = PerchPoint;
+        PupilOffset = Vector2.Zero;
+        _pose = default;
+        ResetAttention();
+    }
     internal void Fly(IReadOnlyList<RavenRoutePoint> route, double duration, int anchorIndex = -1, float anchorAt = 0)
     {
+        ResetAttention();
+        _contactAt = anchorIndex < 0 ? -1 : duration * anchorAt;
         _landing = route[^1].At.DistanceTo(PerchPoint) < 1;
         _flightTime = 0;
         bool fromPerch = Visible && _path is null && route[0].At.DistanceTo(PerchPoint) < 1;
@@ -86,11 +105,11 @@ internal sealed class RavenBirdMotion
         Visible = true;
     }
 
-    internal void Away() { _path = null; Visible = false; _bob = 0; }
+    internal void Away() { _path = null; Visible = false; _bob = 0; ResetAttention(); }
     internal void Caw() => _caw = 0.45;
-    internal void Anticipate(double duration) => _crouch = Math.Max(0.1, duration);
+    internal void Anticipate(double duration) { ResetAttention(); _crouch = Math.Max(0.1, duration); }
 
-    internal void Update(double delta)
+    internal void Update(double delta, Vector2? pointer = null)
     {
         float dt = (float)Math.Clamp(delta, 0, 0.1);
         _caw = Math.Max(0, _caw - dt);
@@ -102,7 +121,10 @@ internal sealed class RavenBirdMotion
         }
         if (!Visible) return;
         if (_path is not null) UpdateFlight(dt);
-        else UpdatePerched(dt);
+        else UpdatePerched(dt, pointer);
+        Vector2? eyeTarget = Flying || _crouch > 0 ? (_landing ? RavenLayout.Altar : OfferingCenter) : pointer;
+        var desired = RavenBirdEyeHooks.Offset(Transform * RavenBirdArtHooks.HeadTransform(_pose), eyeTarget);
+        PupilOffset = PupilOffset.Lerp(desired, 1 - Mathf.Exp(-dt / 0.038f));
     }
 
     private void UpdateFlight(float dt)
@@ -141,39 +163,10 @@ internal sealed class RavenBirdMotion
         Position = at + new Vector2(0, _bob);
         Depth = depth;
         Alpha = alpha;
+        UpdateContactPose(dt);
         if (tau < 1) return;
         if (_landing) { _path = null; _idle = 0; Position = PerchPoint; }
         else Visible = alpha > 0.01f;
-    }
-
-    private void UpdatePerched(float dt)
-    {
-        _idle += dt;
-        _amp = Lag(_amp, 0, dt, 0.1f);
-        _speed = _accel = 0;
-        // Landing settle: wings fold with damping, the body levels and the facing turns back to the lamp.
-        _pose.Flight = Lag(_pose.Flight, 0, dt, 0.1f);
-        _pose.Lift = Lag(_pose.Lift, 0.15f, dt, 0.08f);
-        _pose.Fold = Lag(_pose.Fold, 1, dt, 0.08f);
-        _pose.Legs = Lag(_pose.Legs, 0, dt, 0.1f);
-        _pose.Tail = Lag(_pose.Tail, 0, dt, 0.15f);
-        _pitch = Lag(_pitch, 0, dt, 0.1f);
-        Facing = Mathf.MoveToward(Facing, 1, dt * TurnRate);
-        Depth = Lag(Depth, 1, dt, 0.1f);
-        _crouch = Math.Max(0, _crouch - dt);
-        _pose.Crouch = Lag(_pose.Crouch, _crouch > 0 ? 1 : 0, dt, 0.08f);
-        if (!ReducedMotion) Alpha = Lag(Alpha, 1, dt, 0.1f);
-        Rotation = (_pitch - 0.08f * _pose.Crouch) * Facing;
-        float breathe = Mathf.Sin((float)(_idle * Mathf.Tau / 3.4)) * 1.5f * (1 - _pose.Flight);
-        _bob = 0;
-        Position = PerchPoint + new Vector2(0, breathe + 5 * _pose.Crouch);
-        if ((_nextLook -= dt) <= 0) { _lookTarget = Next(-0.22f, 0.28f); _nextLook = Next(2f, 5f); }
-        float look = _pose.Crouch > 0.05f ? -0.32f : _lookTarget;
-        _pose.Head = Lag(_pose.Head, look, dt, 0.16f);
-        if ((_nextBlink -= dt) <= 0) _nextBlink = Next(3f, 5.5f);
-        _pose.Blink = _nextBlink < 0.12 ? 1 : 0;
-        if ((_nextRuffle -= dt) <= 0) _nextRuffle = Next(6f, 10f);
-        _pose.Ruffle = _nextRuffle < 0.35 && !ReducedMotion ? Mathf.Sin((float)(_nextRuffle / 0.35) * Mathf.Pi) : 0;
     }
 
     // Nose up while climbing, down while diving; fades out at low speed and lifts for the landing flare.

@@ -46,7 +46,7 @@ public static partial class RavenHeadlessTestsHooks
             {
                 painter.Fills.Clear();
                 RavenBirdEyeHooks.Paint(new RavenPen(painter), blink, offset);
-                Check(painter.Fills.Count == (blink < 0.5f ? 3 : 2), "A blink changed the expected eye layers.");
+                Check(painter.Fills.Count == (blink < 0.5f ? 4 : 3), "A blink changed the expected eye layers.");
                 var aperture = painter.Fills[0];
                 Check(painter.Fills.Skip(1).SelectMany(points => points).All(point => Geometry2D.IsPointInPolygon(point, aperture)),
                     $"The pupil or glint escaped the eyelid at bearing {bearing} and blink {blink}.");
