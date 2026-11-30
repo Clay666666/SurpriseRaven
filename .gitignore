@@ -65,6 +65,11 @@ opencode.jsonc
 !/tools/gameplay-odds/
 !/tools/gameplay-odds/*.cs
 !/tools/gameplay-odds/*.csproj
+!/tools/raven-preview/
+!/tools/raven-preview/*.cs
+!/tools/raven-preview/*.csproj
+!/tools/raven-preview/*.html
+!/tools/raven-preview/*.js
 
 # STS2MenuControl (cloned from GitHub at install time)
 /tools/STS2MenuControl/

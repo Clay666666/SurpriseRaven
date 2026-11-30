@@ -1,0 +1,216 @@
+'use strict';
+(async function openPreview() {
+  const id = name => document.getElementById(name);
+  const picture = id('view'), selector = id('scene'), crop = id('crop');
+  const compare = id('compare'), lights = id('lights'), seek = id('seek');
+  async function unpack(data) {
+    if (!data) return null;
+    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  }
+  const sky = new Image();
+  sky.src = 'sky.webp';
+  const [beta, before, flame] = await Promise.all([unpack(window.betaData), unpack(window.beforeData),
+    window.prepareRavenFlames(), sky.decode()]);
+  if (!before) compare.disabled = true;
+  let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
+  let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0, neutral = 0;
+  let turnTime = -1, lookX = 0, lookY = 0, idleTime = 0, clock = 0, lastWatch = null;
+  const size = [1920, 1080], itemOrigin = [590, 142];
+  const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
+  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', None:'栖止' };
+  const cues = { Offer:'投入', Takeoff:'起飞', Grab:'叼取', Gone:'离场', Ignite:'点烛',
+    ReturnStart:'归还', Drop:'松喙', Reveal:'揭晓', Landed:'落定', Finish:'回合结束',
+    SwallowVoice:'吞噬', Extinguish:'熄灯', SwapSound:'平换' };
+
+  function drawLayer(ctx, model, ids) {
+    for (const i of ids) {
+      const shape = model.shapes[i];
+      const [data, color, width, end, x1, y1, x2, y2] = shape;
+      const path = shape.path || (shape.path = new Path2D(data));
+      if (width) {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path);
+      } else {
+        if (end) {
+          const gradient = ctx.createLinearGradient(x1,y1,x2,y2);
+          gradient.addColorStop(0,color); gradient.addColorStop(1,end);
+          ctx.fillStyle = gradient;
+        } else ctx.fillStyle = color;
+        ctx.fill(path);
+      }
+    }
+  }
+  function surface() {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = size;
+    return { canvas, ctx: canvas.getContext('2d'), key: '' };
+  }
+  const floor = surface(), oldFloor = surface();
+  function steady(n) {
+    return beta.candles.map((_,i) => {
+      const s = +(n >= 0 && (i >= 6 || i < n));
+      return [s,s,0,0,0,0];
+    });
+  }
+  function buildFloor(buffer, model, values, altar) {
+    const old = model === before;
+    const levels = values.map(([s,h]) => old ? +(s > .5) : Math.round(s*3)*4+Math.round(h*3));
+    const key = levels.join('.') + '/' + altar;
+    if (buffer.key === key) return;
+    buffer.key = key;
+    const c = buffer.ctx;
+    c.fillStyle = '#090a12'; c.fillRect(0,0,...size);
+    c.globalAlpha = .68; c.drawImage(sky,1024,380,2048,1152,0,0,...size); c.globalAlpha = 1;
+    const vignette = c.createRadialGradient(960,480,210,960,480,1120);
+    vignette.addColorStop(0,'#12102336'); vignette.addColorStop(1,'#080919eb');
+    c.fillStyle = vignette; c.fillRect(0,0,...size);
+    drawLayer(c,model,model.lamp);
+    if (!old) drawLayer(c,model,model.altars[altar]);
+    for (let i=0; i<levels.length; i++) drawLayer(c,model,model.candles[i].levels[levels[i]]);
+  }
+  function bird(ctx, frame, mirror) {
+    ctx.save();
+    if (mirror) { ctx.translate(2*beta.perch[0],0); ctx.scale(-1,1); }
+    ctx.transform(...frame.matrix); ctx.globalAlpha = frame.alpha;
+    drawLayer(ctx,beta,frame.art); ctx.restore();
+  }
+  // A pointed ivory pendant gives the page a visible upper edge for the raven to grip.
+  function relic(c, kind, at, scale=[1,1], opacity=1) {
+    c.save(); c.translate(...at); c.scale(...scale); c.globalAlpha = opacity;
+    const hues = ['','#d7c69d','#7baf9c','#ad85a4','#c2905f','#7c95b7'];
+    c.fillStyle = '#4e3927'; c.strokeStyle = '#17151b'; c.lineWidth = 3;
+    c.beginPath(); c.ellipse(0,-21,6,8,0,0,2*Math.PI); c.fill(); c.stroke();
+    c.fillStyle = hues[kind] || hues[2]; c.beginPath(); c.moveTo(-15,-16);
+    c.quadraticCurveTo(1,-23,17,-13); c.quadraticCurveTo(17,9,-11,29);
+    c.quadraticCurveTo(-4,6,-15,-16); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle='#d8ac66'; c.lineWidth=4; c.beginPath(); c.moveTo(-14,-11); c.lineTo(15,-7); c.stroke();
+    c.restore();
+  }
+  function coords(e) {
+    const r = picture.getBoundingClientRect(), [x,y,w,h] = crops[crop.value];
+    return [x+(e.clientX-r.left)/r.width*w,y+(e.clientY-r.top)/r.height*h];
+  }
+  function hot(at) {
+    return at && ((at[0]-beta.altar[0])/beta.radius[0])**2 + ((at[1]-beta.altar[1])/beta.radius[1])**2 <= 1;
+  }
+  function nearest(values, target) {
+    return values.reduce((best, v, j) => Math.abs(values[best]-target) <= Math.abs(v-target) ? best : j,0);
+  }
+  function freePose(dt) {
+    const dx = pointer ? (pointer[0]-beta.perch[0])*facing : 0;
+    const dy = pointer ? pointer[1]-beta.perch[1] : 0;
+    if (turnTime >= 0) {
+      turnTime += dt;
+      const step = Math.floor(turnTime*beta.fps);
+      if (step < beta.turn.length) return [beta.turn[step],facing<0,'转身'];
+      facing *= -1; turnTime = -1; behind = 0; lookX = 0;
+    }
+    behind = pointer && dx > (behind ? 38 : 82) ? behind+dt : 0;
+    if (behind >= 1.2) { turnTime = 0; behind = idleTime = 0; return [beta.turn[0],facing<0,'转身']; }
+    idleTime += dt;
+    const idle = beta.idle[Math.floor(idleTime*beta.fps)%beta.idle.length];
+    if (!pointer) {
+      neutral += dt;
+      if (neutral > .6) {
+        return [idle,facing<0,names[idle.action]];
+      }
+    } else {
+      neutral = 0;
+      if (behind === 0 && idle.action !== 'None') return [idle,facing<0,names[idle.action]];
+    }
+    const follow = 1-Math.exp(-dt/.19);
+    lookX += (dx-lookX)*follow; lookY += (dy-lookY)*follow;
+    const grid = beta.grid;
+    const index = nearest(grid.ys,lookY)*grid.xs.length + nearest(grid.xs,lookX);
+    return [grid.poses[index],facing<0,'追视'];
+  }
+  function paintStage(canvas, buffer, model, values, altar, time, reduced, paintObjects) {
+    buildFloor(buffer,model,values,altar);
+    const [x,y,w,h] = crops[crop.value], c = canvas.getContext('2d');
+    c.save(); c.setTransform(size[0]/w,0,0,size[1]/h,-x*size[0]/w,-y*size[1]/h);
+    c.drawImage(buffer.canvas,0,0);
+    model.candles.forEach((candle,i) => flame(c,candle,values[i],time,i,reduced));
+    paintObjects(c);
+    c.restore();
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden || now-previousDraw < 1000/40) return;
+    const dt = lastTick === null ? 0 : Math.min(.1,(now-lastTick)/1000);
+    previousDraw = lastTick = now; clock += dt;
+    const mode = selector.value, free = mode === 'free', clip = beta[mode];
+    let values = steady(Number(lights.value)), altar = 1, pose, mirror = false, label, items = [], time = clock;
+    if (free) {
+      [pose,mirror,label] = freePose(dt);
+      altar = dragging && hot(pointer) ? 2 : 1;
+    } else {
+      const end = (clip.length-1)/beta.fps;
+      if (running) { elapsed = Math.min(end,elapsed+dt); if (elapsed >= end) pause(); }
+      const i = Math.min(clip.length-1,Math.floor(elapsed*beta.fps+1e-5)), f = clip[i];
+      time = i/beta.fps;
+      seek.value = i; id('time').value = time.toFixed(2)+' 秒';
+      if (mode === 'idle') { pose = f; label = names[f.action]; }
+      else {
+        pose = f.bird; label = cues[f.cue] || f.cue; values = f.light; items = f.items;
+        altar = time <= .42 ? 3 : 0;
+      }
+    }
+    paintStage(picture,floor,beta,values,altar,time,mode==='reduced',c => {
+      if (free) relic(c,1,dragging && pointer ? pointer : itemOrigin);
+      for (const item of items) {
+        let at = item.at;
+        if (dropped && mode === 'round' && item.kind === 1 && time < .45) {
+          const remaining = (1-Math.min(1,time/.45))**2;
+          at = [at[0]+(dropped[0]-itemOrigin[0])*remaining,at[1]+(dropped[1]-itemOrigin[1])*remaining];
+        }
+        relic(c,item.kind,at,item.scale,item.alpha);
+      }
+      bird(c,pose,mirror);
+    });
+    if (compare.checked && before) paintStage(id('original'),oldFloor,before,values,0,time,mode==='reduced',c => drawLayer(c,before,before.still));
+    id('activity').textContent = label;
+  }
+  function pause() { running = false; id('play').textContent = '播放'; }
+  function reset() {
+    elapsed = 0; turnTime = -1; behind = 0; facing = 1; lookX = lookY = idleTime = 0;
+    pointer = lastWatch = null; dragging = false; dropped = null;
+    const free = selector.value === 'free';
+    id('freeControls').hidden = !free; id('transport').hidden = free;
+    if (!free) seek.max = beta[selector.value].length-1;
+    id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。拖动左上方吊坠到灯下石盘可试投。' : '可暂停或拖动进度条，用方向键逐帧查看。';
+    running = true; id('play').textContent = '暂停';
+  }
+  function offer(at) { selector.value='round'; reset(); dropped=at; }
+  selector.onchange = reset;
+  id('offer').onclick = () => offer(null);
+  compare.onchange = () => { id('beforePanel').hidden=!compare.checked; id('panels').classList.toggle('compare',compare.checked); };
+  id('play').onclick = () => {
+    if (running) return pause();
+    if (+seek.value >= +seek.max) elapsed=0;
+    running=true; id('play').textContent='暂停';
+  };
+  seek.oninput = () => { pause(); elapsed=seek.value/beta.fps; };
+  picture.onpointermove = e => {
+    pointer=coords(e);
+    if (!lastWatch || Math.hypot(pointer[0]-lastWatch[0],pointer[1]-lastWatch[1])>4) {
+      lastWatch=pointer; idleTime=0;
+    }
+    if (dragging) id('hint').textContent=hot(pointer)?'松手献祭':'将吊坠拖到旧铜沿石盘中。';
+  };
+  picture.onpointerdown = e => {
+    if (selector.value!=='free' || e.button!==0) return;
+    const at=coords(e);
+    if (Math.hypot(at[0]-itemOrigin[0],at[1]-itemOrigin[1])<50) { pointer=at; dragging=true; picture.setPointerCapture(e.pointerId); }
+  };
+  picture.onpointerup = e => {
+    if (!dragging) return;
+    const at=coords(e); dragging=false;
+    if (hot(at)) offer(at); else id('hint').textContent='已取消。可以再次拖入石盘。';
+  };
+  function clearPointer() { pointer=lastWatch=null; dragging=false; behind=0; neutral=0; }
+  picture.onpointerleave = () => { if (!dragging) clearPointer(); };
+  picture.onpointercancel = clearPointer;
+  window.addEventListener('blur',clearPointer);
+  document.addEventListener('visibilitychange',() => { clearPointer(); lastTick=null; });
+  reset(); requestAnimationFrame(frame);
+})().catch(error => { document.getElementById('hint').textContent='预览加载失败 · '+error.message; console.error(error); });

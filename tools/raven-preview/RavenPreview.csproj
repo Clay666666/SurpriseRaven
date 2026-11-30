@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Frontend Condition="'$(Frontend)' == ''">../../src/Hooks/Raven/Frontend</Frontend>
+    <DefineConstants Condition="'$(Before)' == 'true'">$(DefineConstants);BEFORE</DefineConstants>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="GodotSharp" HintPath="../../references/0.111.0/GodotSharp.dll" />
+    <Compile Include="$(Frontend)/RavenBird*Hooks.cs" Exclude="$(Frontend)/RavenBirdHooks.cs" />
+    <Compile Include="$(Frontend)/RavenCandle*ArtHooks.cs" />
+    <Compile Include="$(Frontend)/RavenCandleLightHooks.cs" Condition="'$(Before)' != 'true'" />
+    <Compile Include="$(Frontend)/RavenPaintHooks.cs;$(Frontend)/RavenPaletteHooks.cs;$(Frontend)/RavenTimelineHooks.cs;$(Frontend)/RavenLayoutHooks.cs;$(Frontend)/RavenFlightPathHooks.cs;$(Frontend)/RavenLampPaintHooks.cs" />
+    <Compile Include="$(Frontend)/RavenSacrificeArtHooks.cs;$(Frontend)/RavenRewardDeliveryHooks.cs" Condition="'$(Before)' != 'true'" />
+  </ItemGroup>
+</Project>
