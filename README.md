@@ -48,6 +48,8 @@ Slay the Spire 2/
 
 ## 开发与素材
 
+游戏更新后，兼容计划必须替换变更分支的镜像并核验两版。同步、版本索引和按分支验收的用法见[游戏镜像管理](docs/plans/game-mirror-management.md)。
+
 ### 调整工坊发布概率
 
 编辑 [gameplay-odds.json](src/Config/gameplay-odds.json)。`outcomes` 的每档有七行，依次对应 0–6 灯。每行六列，顺序为吞噬、升档、平换、降档、三选一、原件返还。商店遗物使用 `Uncommon`。`initialLights` 从 0 灯到 5 灯各有一个相对权重。`lightUpPercent` 是存活回合加一灯的百分比，填 `66` 代表 66%。

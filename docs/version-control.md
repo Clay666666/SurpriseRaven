@@ -18,6 +18,8 @@
 4. 显式暂存目标文件，检查 `git diff --cached --stat`、`git diff --cached` 和 `git diff --cached --check` 后提交。完整阶段结束时工作区应干净。
 5. 版本号在 Mod 清单及中英文 README 中同步更新；通过验证后创建附注标签 `git tag -a vX.Y.Z -m "版本说明与验证范围"`。不移动或覆盖已有版本标签。
 
+游戏版本更新的兼容计划必须完成稳定版和公测版镜像核验，并替换发生变化的分支镜像。记录 BuildID、depot manifest、镜像路径和验收结果后，再更新游戏引用并执行双版本兼容检查。[镜像更新流程](plans/game-mirror-management.md)
+
 ## 回退与部署
 
 - 部署使用干净提交。普通部署走 `tools/build-mod.ps1`，双版本验收后用同一入口传入 `-VerifiedBuildReport <build-result.json> -VerificationIndex <passed-reports.json>`，复用验收产物。索引按版本记录 `Version` 和 `artifacts/verification` 下的报告目录名 `Directory`。

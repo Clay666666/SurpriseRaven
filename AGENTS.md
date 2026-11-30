@@ -56,7 +56,8 @@
 - 不删除旧游戏日志，不在安装末尾移除已部署的开发 Mod。
 - Headless 使用单独 APPDATA/LOCALAPPDATA/TEMP/TMP、禁用 Steam，只复制 RitsuLib 和本次主 Mod。禁止链接真实 Mod、设置或存档，原版硬链接资源不得写入。
 - 部署前先完成构建和 PCK 校验，备份精确目标，失败恢复；不触碰其他 Mod 或存档。
-- 游戏版本变化时刷新引用并重新验证 API。第三方工具兼容改动以主仓库 `patches/` 下补丁保存，不能仅修改被忽略的工具克隆。
+- 游戏版本变化时，兼容计划必须替换并校验目标 Steam 分支的独立游戏镜像，记录两个分支的 BuildID、depot manifest 和现行镜像路径，再刷新引用和验证 API。[游戏镜像管理](docs/plans/game-mirror-management.md)
+- 第三方工具兼容改动以主仓库 `patches/` 下补丁保存，不能仅修改被忽略的工具克隆。
 - 本机绝对路径、下载、构建产物与生成的 Codex 配置不提交；不要提交游戏 DLL。
 
 ## Git 版本管理

@@ -44,6 +44,9 @@ opencode.jsonc
 !/tools/mcp_smoke.py
 !/tools/ritsulib_check.py
 !/tools/package_workshop.py
+!/tools/steam_depot.py
+!/tools/sync_steam_mirrors.py
+!/tools/prune_steam_mirrors.py
 !/tools/pck_builder/
 !/tools/pck_builder/**
 !/tools/audio-preview/
