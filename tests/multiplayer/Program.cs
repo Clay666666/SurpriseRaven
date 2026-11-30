@@ -44,7 +44,17 @@ internal static class Program
         BirdVisualCases.Run();
         PropVisualCases.Run();
         SharedPresentationCases.Run();
+        SinglePresentationCases.Run();
         Console.WriteLine($"Passed {_checks} offline checks with {typeof(Player).Assembly.Location}");
+        Console.WriteLine("RAVEN_OFFLINE_ASSEMBLIES=" + System.Text.Json.JsonSerializer.Serialize(new {
+            mod = Loaded(typeof(RavenState).Assembly), game = Loaded(typeof(Player).Assembly), checks = _checks
+        }));
+    }
+
+    private static object Loaded(System.Reflection.Assembly assembly)
+    {
+        using var file = File.OpenRead(assembly.Location);
+        return new { path = file.Name, sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file)) };
     }
 
     private static void ContestedDragAndLoot(int count)
