@@ -129,7 +129,7 @@ def check_media(content, template, pck_report, manifest):
     for name in media:
         blob = files[prefix + name]
         require(blob == previous[prefix + name] and hashlib.sha256(blob).hexdigest() == declared[name]["sha256"]
-                and len(blob) == declared[name]["size"], f"Media differs from the 0.4.7 payload or manifest: {name}")
+                and len(blob) == declared[name]["size"], f"Media differs from the template payload or manifest: {name}")
 
 
 def read_build(report):
@@ -214,7 +214,10 @@ def workshop_files(template, workspace, content, version, states):
     require((template / "mod_id.txt").read_text(encoding="utf-8-sig").strip() == ITEM,
             "Wrong existing Workshop item")
     previous = checks.read_json(template / "content" / f"{MOD}.json")
-    require(previous["id"] == MOD and previous["version"] == "0.4.7", "Expected the 0.4.7 Workshop workspace")
+    prior = previous["version"]
+    require(previous["id"] == MOD and re.fullmatch(r"\d+\.\d+\.\d+", prior)
+            and tuple(map(int, prior.split("."))) < tuple(map(int, version.split("."))),
+            "Expected a Workshop template from an earlier release of this mod")
     config = checks.read_json(template / "workshop.json")
     require(config["dependencies"] == [DEPENDENCY] and config["title"] == previous["name"],
             "Workshop title or dependency differs from the existing item")
@@ -223,22 +226,24 @@ def workshop_files(template, workspace, content, version, states):
               "offline review incomplete": ("离线检查待完成", "offline review incomplete")}
     zh = "。".join(f"{key} {labels[value][0]}" for key, value in states.items()) + "。待手动游戏验收。"
     en = ". ".join(f"{key} {labels[value][1]}" for key, value in states.items()) + ". In-game acceptance is pending."
-    for old, new in (("Mod 0.4.7", "Mod " + version), ("0.111.0 / 0.113.1", "0.111.1 / 0.114.0"),
-                     ("RitsuLib 0.6.14", "RitsuLib " + RUNTIME)):
-        require(config["description"].count(old) == 2, f"Missing bilingual 0.4.7 description text: {old}")
-        config["description"] = config["description"].replace(old, new)
     dual = all(value == "passed" for value in states.values())
     zh_targets = "稳定版 0.111.1 / 公测版 0.114.0" if dual else "稳定版 0.111.1"
     en_targets = "stable 0.111.1 / public-beta 0.114.0" if dual else "stable 0.111.1"
-    config["description"] = config["description"].replace("Windows Steam 版 0.111.1 / 0.114.0",
-                                                        "Windows Steam " + zh_targets)
-    config["description"] = config["description"].replace("Windows (Steam) 0.111.1 / 0.114.0",
-                                                        "Windows (Steam) " + en_targets)
-    config["description"] = config["description"].replace("\n\n把遗物", "\n" + zh + "\n\n把遗物", 1)
-    config["description"] = config["description"].replace("\n\nDrag a relic", "\n" + en + "\n\nDrag a relic", 1)
-    require(zh in config["description"] and en in config["description"], "Missing bilingual compatibility status")
-    config["changeNote"] = (f"{version} · 更新至 RitsuLib {RUNTIME}，目标游戏 0.111.1 / 0.114.0。{zh}\n"
-                            f"{version} · Updated to RitsuLib {RUNTIME} for game 0.111.1 / 0.114.0. {en}")
+    multiplayer = tuple(map(int, version.split("."))) >= (0, 4, 9)
+    modes = ("单人和多人", "Single-player and multiplayer") if multiplayer else ("单人", "Single-player")
+    for windows, header, status in (
+        ("Windows Steam", f"Windows Steam {zh_targets} · {modes[0]} · 简体中文界面 · 需要 RitsuLib {RUNTIME}", zh),
+        ("Windows (Steam)", f"Windows (Steam) {en_targets} · {modes[1]} · In-game text in Simplified Chinese · Requires RitsuLib {RUNTIME}", en),
+    ):
+        # Replace just the old release header and its generated verification line.
+        pattern = rf"(?m)^(?:\[b\])?Mod {re.escape(prior)} · {re.escape(windows)}[^\n]*(?:\n0\.111\.1 [^\n]*)?"
+        config["description"], count = re.subn(pattern, f"[b]Mod {version} · {header}[/b]\n{status}", config["description"])
+        require(count == 1, f"Expected one {windows} header for Mod {prior}")
+    if multiplayer:
+        config["description"] = config["description"].replace("单人冒险中，", "冒险中，").replace("In single-player runs,", "During a run,")
+    change = ("新增多人共享路灯、投入者优先领取与宝箱猜拳。", "Shared multiplayer lamp, contributor priority and chest tiebreaks.")
+    config["changeNote"] = (f"{version} · {change[0] if multiplayer else ''}{zh}\n"
+                            f"{version} · {change[1] + ' ' if multiplayer else ''}{en}")
     workspace.mkdir(parents=True)
     write_json(workspace / "workshop.json", config)
     require(set(hashes(template / "previews")) == PREVIEWS, "Existing three Workshop previews required")
@@ -293,7 +298,7 @@ def archive(build_report, template, dist, evidence, subscription, previous=None)
                 "Output must be separate from build, evidence and Workshop inputs")
     before = {"workshop": hashes(template), "subscription": hashes(subscription)}
     require(hashes(template / "content") == before["subscription"],
-            "0.4.7 installed Workshop content differs from the stored workspace")
+            "Installed Workshop content differs from the stored workspace")
     pck_report = build_report.parent / f"{MOD}-pck-report.json"
     check_media(content, template, pck_report, manifest)
     states = check_evidence(evidence, content, version, build)

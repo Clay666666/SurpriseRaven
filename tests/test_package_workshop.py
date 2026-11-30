@@ -142,6 +142,18 @@ class PackageWorkshopTests(unittest.TestCase):
         self.assertEqual(self.package_fixture(previous), (current, status))
         self.assertEqual(initial, pkg.hashes(previous))
 
+    def test_published_template_can_be_used_for_next_release(self):
+        published, _ = self.package_fixture()
+        template = published / "workshop"
+        workspace = self.root / "next-workshop"
+        states = {game: "passed" for game in pkg.GAMES}
+        pkg.workshop_files(template, workspace, self.content, "0.4.9", states)
+        config = pkg.checks.read_json(workspace / "workshop.json")
+        self.assertEqual(config["description"].count("Mod 0.4.9"), 2)
+        self.assertEqual(config["description"].count("0.114.0 offline checks passed"), 1)
+        self.assertNotIn("reference unavailable", config["description"])
+        self.assertIn("多人", config["changeNote"])
+
     def test_requalification_rejects_missing_checksum_or_changed_player_bytes(self):
         previous, _ = self.package_fixture()
         manifest = previous / "SHA256SUMS.txt"
