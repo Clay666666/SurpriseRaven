@@ -26,6 +26,7 @@ internal sealed partial class RavenRewardSlotHooks : IDisposable
     {
         set
         {
+            if (_interactive == value) return;
             _interactive = value;
             if (_native is not null && _initialized) _native.SetEnabled(value);
             if (_fallback is not null) _fallback.Disabled = !value;
@@ -76,6 +77,7 @@ internal sealed partial class RavenRewardSlotHooks : IDisposable
                 .Select(node => (Node: node, node.Position)).ToArray();
             _native.Initialize(_relic, _runState!);
             foreach (var glow in glowPositions) glow.Node.Position = glow.Position;
+            CenterNativeIcon();
             RavenRelicGlowHooks.SuppressNativeRarityGlows(_native.Relic);
             _glow = new RavenRelicGlowHooks(_native.Relic);
             _glow.SetVisible(true);
@@ -104,6 +106,7 @@ internal sealed partial class RavenRewardSlotHooks : IDisposable
         _fallback.MouseExited += OnFallbackMouseExited;
         _fallback.FocusExited += RefreshFallbackHover;
         Root.AddChild(_fallback);
+        ArtworkWidth = FittedWidth(Root.Size, _fallback.TextureNormal);
         _glow = new RavenRelicGlowHooks(_fallback);
         _glow.SetVisible(true);
         if (_runState is not null) Logger.Log($"[Raven] Native chest holder unavailable for {_relic.Id}; using pickup fallback.");

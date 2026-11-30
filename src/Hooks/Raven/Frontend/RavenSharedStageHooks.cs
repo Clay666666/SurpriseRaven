@@ -1,6 +1,3 @@
-using Godot;
-using MegaCrit.Sts2.Core.Models;
-
 namespace SurpriseRaven.Hooks.Raven;
 
 internal sealed partial class RavenStageHooks
@@ -11,11 +8,12 @@ internal sealed partial class RavenStageHooks
     internal void StartSharedFlight(RavenRoundPlan plan)
     {
         _plan = plan;
+        SacrificeTarget.Accept(ReducedMotion);
         WaitingForSharedDrop = true;
         _timeline = new RavenTimeline(RavenFrontendConfigHooks.Current.Timings, plan.Outcome == RavenOutcome.Swallow,
             plan.LightsAfter > plan.LightsBefore, plan.DisplayOutcome == RavenOutcome.Swap);
         _rewards.Clear();
-        _rewards.ShowStake(plan.Stake?.Icon, RavenLayout.Altar, 0);
+        _rewards.ShowStake(plan.Stake?.Icon, RavenRewardDeliveryHooks.OfferingCenter, 0);
     }
 
     internal void StopSharedFlight()
@@ -24,25 +22,18 @@ internal sealed partial class RavenStageHooks
         _plan = null;
         WaitingForSharedDrop = false;
         _rewards.Clear();
-        _bird.Carry(null);
-        _bird.Perch();
+        _bird.ResetToPerch();
     }
 
     private void OnSharedCue(RavenCue cue, RavenRoundPlan plan)
     {
-        RavenBirdCuesHooks.Apply(_bird.Motion, cue, RavenFrontendConfigHooks.Current.Timings);
+        ApplyBirdCue(cue, plan);
         switch (cue)
         {
-            case RavenCue.Grab:
-                _rewards.HideStake();
-                _bird.Carry(plan.Stake?.Icon);
-                break;
-            case RavenCue.Gone: _bird.Carry(null); break;
             case RavenCue.Ignite: IgniteEarnedCandles(plan); break;
-            case RavenCue.ReturnStart: _bird.Carry(plan.Rewards.FirstOrDefault()?.Icon); break;
             case RavenCue.SwapSound: _playAudio("reward.swap"); break;
             case RavenCue.Drop:
-                _bird.Carry(null);
+                ReleaseRewards(plan);
                 WaitingForSharedDrop = false;
                 SharedDrop?.Invoke();
                 break;

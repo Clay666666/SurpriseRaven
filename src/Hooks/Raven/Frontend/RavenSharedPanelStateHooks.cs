@@ -20,37 +20,41 @@ internal sealed partial class RavenSharedPanelHooks
         if (_revision == state.Revision && seconds == _lastSecond) return;
         _revision = state.Revision;
         _lastSecond = seconds;
-        bool newRound = _round != (state.OpportunityId, state.Round);
-        if (newRound)
+        var change = _view.Observe(state);
+        if (change.NewRound)
         {
-            bool entering = _round.Opportunity != state.OpportunityId;
-            _round = (state.OpportunityId, state.Round);
             _presentation = null;
+            _draggedStake = null;
             _stage.StopSharedFlight();
-            if (entering) RavenBirdCuesHooks.Intro(_stage.Bird.Motion);
+            if (change.Intro) RavenBirdCuesHooks.Intro(_stage.Bird.Motion);
         }
-        if (_presentation is null && state.Offer is { } offer)
+        if (state.Phase == RavenSharedPhase.Faulted && _presentation is not null)
         {
-            _presentation = BuildPlan(state, offer);
-            // A reconnecting player can act immediately on an already settled offer.
-            if (!newRound) _stage.StartSharedFlight(_presentation);
+            _stage.StopSharedFlight();
+            _presentation = null;
         }
-        if (_presentation is null && state is { Phase: RavenSharedPhase.Idle, LastOutcome: RavenOutcome.Swallow })
+        if (state.Phase == RavenSharedPhase.Dragging)
         {
-            // Both command acknowledgements can arrive between frames.
-            _presentation = new(RavenOutcome.Swallow, null, [], default, state.Lights, state.Lights);
-            _stage.StartSharedFlight(_presentation);
+            var owner = _player.RunState.Players.FirstOrDefault(p => p.NetId == state.Owner);
+            var relic = owner?.Relics.ElementAtOrDefault(state.StakeIndex);
+            _draggedStake = relic?.Id.ToString() == state.StakeId ? relic : null;
+        }
+        else if (state.Phase == RavenSharedPhase.Open) _draggedStake = null;
+        if (change.Offer != RavenSharedOfferView.None)
+        {
+            // The removal and its acknowledgements can finish within one frame of a swallow.
+            _presentation = state.Offer is { } offer ? BuildPlan(state, offer) :
+                new(RavenOutcome.Swallow, _draggedStake?.Title.GetFormattedText() == state.LastStakeTitle ? _draggedStake : null,
+                    [], default, state.Lights, state.Lights);
+            if (change.Offer == RavenSharedOfferView.Fly) _stage.StartSharedFlight(_presentation);
+            else if (state.Offer is not null) _stage.Rewards.ShowRewards(_presentation.Rewards, null,
+                _presentation.OriginalReturn, _presentation.Outcome == RavenOutcome.Bonus);
         }
         bool visibleOffer = state.Offer is not null && _presentation is not null && !_stage.WaitingForSharedDrop;
         _stage.Hud.SetInfo(state.Round, state.Lights, state.Phase == RavenSharedPhase.Idle);
         if (state.LastOutcome == RavenOutcome.Swallow && state.Phase == RavenSharedPhase.Idle && !_stage.WaitingForSharedDrop)
             _stage.ExtinguishAll();
         else if (!_stage.WaitingForSharedDrop) _stage.SetCandles(state.Offer?.NextLights ?? state.Lights);
-        if (visibleOffer)
-        {
-            var plan = _presentation!;
-            _stage.Rewards.ShowRewards(plan.Rewards, null, plan.OriginalReturn, plan.Outcome == RavenOutcome.Bonus);
-        }
 
         ulong me = _player.NetId;
         bool first = state.Phase == RavenSharedPhase.Priority && state.Owner == me;
@@ -73,7 +77,7 @@ internal sealed partial class RavenSharedPanelHooks
         if (state.LastFight.Length > 0) message = state.LastFight;
         _stage.Hud.SetMessage(message);
         _stage.Hud.SetCaption(Caption(state, first, winner, publicVote, seconds));
-        if (CanInput()) RavenFocusHooks.FocusDefault(this, DefaultFocusedControl);
+        if (CanInput()) RavenFocusHooks.FocusDefault(this, DefaultFocusedControl, preserveExisting: !HasFocus());
     }
 
     private void PlaceCampActions()
@@ -118,7 +122,7 @@ internal sealed partial class RavenSharedPanelHooks
         {
             RavenSharedPhase.Open when state.Skipped.Contains(_player.NetId) => "已跳过，等待队友。",
             RavenSharedPhase.Open => "将自己遗物栏中发光的遗物拖到献祭处。",
-            RavenSharedPhase.Dragging when state.Owner == _player.NetId => "松手献祭，移出圆环松手取消。",
+            RavenSharedPhase.Dragging when state.Owner == _player.NetId => "松手献祭，移出石盘松手取消。",
             RavenSharedPhase.Dragging => $"{NameOf(state.Owner)} 正在献祭。",
             RavenSharedPhase.Idle when state.LastOutcome == RavenOutcome.Swallow => $"渡鸦带走了{state.LastStakeTitle}。",
             RavenSharedPhase.Settling => "正在结算遗物……",

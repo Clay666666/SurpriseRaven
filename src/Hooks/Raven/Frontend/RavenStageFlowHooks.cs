@@ -102,46 +102,35 @@ internal sealed partial class RavenStageHooks
             return;
         }
         _phase = RavenStagePhase.Running;
+        SacrificeTarget.Accept(ReducedMotion);
         RavenStageSession.TimelineActive = true;
         _timeline = new RavenTimeline(RavenFrontendConfigHooks.Current.Timings, _plan.Outcome == RavenOutcome.Swallow,
             _plan.LightsAfter > _plan.LightsBefore, _plan.DisplayOutcome == RavenOutcome.Swap);
         _rewards.Interactive = false;
-        _rewards.ShowStake(relic.Icon, from, RavenFrontendConfigHooks.Current.Timings.OfferFly);
+        _rewards.ShowStake(relic.Icon, from, ReducedMotion ? 0 : RavenFrontendConfigHooks.Current.Timings.OfferFly);
         Hud.SetMessage(RavenServiceHooks.State.LastMessage);
         Hud.SetCaption("渡鸦正在路上……");
     }
 
     internal void OnCue(RavenCue cue, RavenRoundPlan plan)
     {
-        RavenBirdCuesHooks.Apply(_bird.Motion, cue, RavenFrontendConfigHooks.Current.Timings);
+        ApplyBirdCue(cue, plan);
         switch (cue)
         {
             case RavenCue.Takeoff:
                 if (!ReducedMotion) RavenFxHooks.Feathers(_fx, RavenLayout.Perch + new Vector2(0, -20));
                 break;
-            case RavenCue.Grab:
-                _rewards.HideStake();
-                _bird.Carry(plan.Stake?.Icon);
-                break;
-            case RavenCue.Gone:
-                _bird.Carry(null);
-                break;
             case RavenCue.Ignite:
                 IgniteEarnedCandles(plan);
-                break;
-            case RavenCue.ReturnStart:
-                _bird.Carry(plan.Rewards.FirstOrDefault()?.Icon);
                 break;
             case RavenCue.SwapSound:
                 _playAudio("reward.swap");
                 break;
             case RavenCue.Drop:
-                _bird.Carry(null);
-                if (ReferenceEquals(RavenServiceHooks.CurrentPlayer, _player)
-                    && RavenServiceHooks.GetPendingPlan(_player) is null) break;
-                _rewards.ShowRewards(plan.Rewards, _bird.BeakPosition, plan.OriginalReturn, plan.Outcome == RavenOutcome.Bonus,
-                    reducedMotion: ReducedMotion);
-                _rewardsShown = true;
+                var current = ReferenceEquals(RavenServiceHooks.CurrentPlayer, _player)
+                    ? RavenServiceHooks.GetPendingPlan(_player) : plan;
+                _rewardsShown = current is not null;
+                ReleaseRewards(current);
                 break;
             case RavenCue.Reveal:
                 if (plan.Outcome != RavenOutcome.Swallow && ReferenceEquals(RavenServiceHooks.CurrentPlayer, _player)

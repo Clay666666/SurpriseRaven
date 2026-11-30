@@ -1,6 +1,7 @@
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Debug;
@@ -25,11 +26,12 @@ internal sealed partial class RavenSharedPanelHooks : Control, IOverlayScreen
     private RavenPanelInputHooks? _shortcuts;
     private bool _closed;
     private long _revision = -1;
-    private (long Opportunity, int Round) _round = (-1, -1);
+    private readonly RavenSharedPresentationHooks _view = new();
     private RavenRoundPlan? _presentation;
+    private RelicModel? _draggedStake;
     private long _lastSecond = -1;
     private string? _awaiting;
-    internal long OpportunityId => _round.Opportunity;
+    internal long OpportunityId => _view.Opportunity;
     internal bool PlayingSwallow => _presentation?.Outcome == RavenOutcome.Swallow && _stage.WaitingForSharedDrop;
     public NetScreenType ScreenType => NetScreenType.Rewards;
     public bool UseSharedBackstop => true;

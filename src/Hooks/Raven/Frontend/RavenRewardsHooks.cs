@@ -6,6 +6,8 @@ using static SurpriseRaven.Hooks.Raven.RavenStyleHooks;
 
 namespace SurpriseRaven.Hooks.Raven;
 
+internal readonly record struct RavenHeldIcon(Texture2D Texture, float Width);
+
 // Original returns and candidate rewards are independent groups of native chest holders.
 internal sealed partial class RavenRewardsHooks : Control
 {
@@ -41,10 +43,11 @@ internal sealed partial class RavenRewardsHooks : Control
     internal int Count => _entries.Count;
     internal int HoveredIndex => _hovered is null ? -1 : _entries.IndexOf(_hovered);
     internal RavenPickupRequest? HoveredRequest => _hovered?.Request;
-    internal Control? FirstSlot => _entries.FirstOrDefault()?.Slot.Button;
+    internal Control? FirstSlot => _entries.FirstOrDefault(EligibleSlot)?.Slot.Button;
 
     internal void ShowRewards(IReadOnlyList<RelicModel> relics, Vector2? dropFrom,
-        RelicModel? originalReturn = null, bool bonus = false, bool reducedMotion = false)
+        RelicModel? originalReturn = null, bool bonus = false, bool reducedMotion = false, double dropFall = 0.45,
+        RavenHeldIcon? held = null)
     {
         // A synchronous refresh keeps existing controls enabled and preserves valid focus.
         HideStake();
@@ -53,7 +56,7 @@ internal sealed partial class RavenRewardsHooks : Control
             Add(originalReturn, new RavenPickupRequest(RavenPickupKind.Original), 0);
         for (int i = 0; i < relics.Count && i < 3; i++)
             Add(relics[i], new RavenPickupRequest(RavenPickupKind.Candidate, i), i);
-        foreach (var old in _entries.Except(next)) old.Slot.Dispose();
+        foreach (var old in _entries.Except(next)) old.Remove();
         _entries.Clear();
         _entries.AddRange(next);
         if (_hovered is not null && !_entries.Contains(_hovered)) _hovered = null;
@@ -69,25 +72,10 @@ internal sealed partial class RavenRewardsHooks : Control
             if (created)
             {
                 entry.Slot.Root.Name = request.Kind == RavenPickupKind.Original ? "OriginalReturn" : $"Reward{index}";
-                entry.Slot.Root.Position = (reducedMotion ? home : dropFrom ?? home) - entry.Slot.Root.Size / 2;
                 AddChild(entry.Slot.Root);
-                if (dropFrom is not null && IsInsideTree())
-                {
-                    var tween = entry.Slot.Root.CreateTween();
-                    if (reducedMotion)
-                    {
-                        entry.Slot.Root.Modulate = new Color(Colors.White, 0);
-                        tween.TweenProperty(entry.Slot.Root, "modulate:a", 1f, 0.3);
-                    }
-                    else
-                    {
-                        tween.TweenInterval(next.Count * 0.08);
-                        tween.TweenProperty(entry.Slot.Root, "position", home - entry.Slot.Root.Size / 2, 0.45)
-                            .SetTrans(Tween.TransitionType.Bounce).SetEase(Tween.EaseType.Out);
-                    }
-                }
             }
-            else entry.Slot.Root.Position = home - entry.Slot.Root.Size / 2;
+            entry.Place(home, created ? dropFrom : null, next.Count, reducedMotion, dropFall,
+                next.Count == 0 && !reducedMotion ? held : null);
             next.Add(entry);
         }
     }
@@ -95,13 +83,17 @@ internal sealed partial class RavenRewardsHooks : Control
     private void RefreshNavigation()
     {
         if (!IsInsideTree() || _entries.Count == 0) return;
-        for (int i = 0; i < _entries.Count; i++)
+        var available = _entries.Where(EligibleSlot).ToList();
+        for (int i = 0; i < available.Count; i++)
         {
-            var button = _entries[i].Slot.Button;
-            button.FocusNeighborLeft = _entries[(i + _entries.Count - 1) % _entries.Count].Slot.Button.GetPath();
-            button.FocusNeighborRight = _entries[(i + 1) % _entries.Count].Slot.Button.GetPath();
+            var button = available[i].Slot.Button;
+            button.FocusNeighborLeft = available[(i + available.Count - 1) % available.Count].Slot.Button.GetPath();
+            button.FocusNeighborRight = available[(i + 1) % available.Count].Slot.Button.GetPath();
         }
     }
+
+    private bool EligibleSlot(RavenRewardEntryHooks entry) => _sharedChoices is null ||
+        entry.Request.Kind == RavenPickupKind.Candidate && _sharedChoices.Contains(entry.Request.CandidateIndex);
 
     private void Hover(RavenRewardEntryHooks entry, bool on)
     {
@@ -113,10 +105,11 @@ internal sealed partial class RavenRewardsHooks : Control
 
     internal void SetSharedChoices(IReadOnlyCollection<int> choices)
     {
+        bool changed = _sharedChoices is null || !_sharedChoices.SequenceEqual(choices);
         _sharedChoices = choices;
         _interactive = choices.Count > 0;
-        foreach (var entry in _entries)
-            entry.Slot.Interactive = entry.Request.Kind == RavenPickupKind.Candidate && choices.Contains(entry.Request.CandidateIndex);
+        foreach (var entry in _entries) entry.Slot.Interactive = EligibleSlot(entry);
+        if (changed) RefreshNavigation();
     }
 
     internal void ClearHoverTips()
@@ -143,12 +136,21 @@ internal sealed partial class RavenRewardsHooks : Control
             Size = new Vector2(96, 96), Position = from - new Vector2(48, 48), MouseFilter = MouseFilterEnum.Ignore
         };
         AddChild(_stake);
-        if (IsInsideTree()) _stake.CreateTween().TweenProperty(_stake, "position", RavenLayout.Altar - new Vector2(48, 70), duration)
-            .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        _stake.PivotOffset = _stake.Size / 2;
+        var home = RavenRewardDeliveryHooks.OfferingCenter - _stake.PivotOffset;
+        var settledScale = Vector2.One * 0.64f;
+        if (IsInsideTree() && duration > 0)
+        {
+            var settle = _stake.CreateTween().SetParallel();
+            settle.TweenProperty(_stake, "position", home, duration).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            settle.TweenProperty(_stake, "scale", settledScale, duration);
+        }
+        else { _stake.Position = home; _stake.Scale = settledScale; }
     }
 
     internal void HideStake()
     {
+        _stake?.Hide();
         _stake?.QueueFree();
         _stake = null;
     }
@@ -156,8 +158,9 @@ internal sealed partial class RavenRewardsHooks : Control
     internal void Clear()
     {
         Interactive = false;
-        foreach (var entry in _entries) entry.Slot.Dispose();
+        foreach (var entry in _entries) entry.Remove();
         _entries.Clear();
+        _sharedChoices = null;
         _hovered = null;
         HideStake();
     }

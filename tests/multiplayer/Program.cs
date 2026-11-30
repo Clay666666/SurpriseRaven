@@ -41,6 +41,9 @@ internal static class Program
         CampLayoutCases.Run();
         PetVisualCases.Run();
         CampCharacterCases.Run();
+        BirdVisualCases.Run();
+        PropVisualCases.Run();
+        SharedPresentationCases.Run();
         Console.WriteLine($"Passed {_checks} offline checks with {typeof(Player).Assembly.Location}");
     }
 
