@@ -22,7 +22,31 @@ function poses(encoded) {
     return JSON.parse(gunzipSync(Buffer.from(encoded, "base64")));
 }
 const beta = poses(pack.beta);
-assert.ok(beta.shapes.length && beta.grid.poses.length && beta.round.length);
+const rig = beta.rig;
+assert.ok(beta.shapes.length && beta.round.length && rig, "Missing layered raven or footage");
+const point = (m,p) => [m[0]*p[0]+m[2]*p[1]+m[4], m[1]*p[0]+m[3]*p[1]+m[5]];
+const ids = list => Array.isArray(list) && list.every(id=>Number.isInteger(id) && id>=0 && id<beta.shapes.length);
+const validMatrix = m => m.length===6 && m.every(Number.isFinite);
+assert.ok(rig.limits.length && rig.follow>0 && rig.returnTime>0 && rig.centerRadius>0);
+for (const clip of ["idle","turn","round","bonus","swallow","reduced"]) {
+    assert.ok(beta[clip].length>1, "Missing sampled sequence: "+clip);
+    for (const sample of beta[clip]) {
+        const frame = sample.bird ?? sample;
+        assert.ok(validMatrix(frame.matrix) && validMatrix(frame.headMatrix) &&
+            [frame.body,frame.head,frame.pupil,frame.wing].every(ids), "Invalid transform or drawing layer: "+clip);
+        const [a,b,c,d] = frame.headMatrix;
+        assert.ok(Math.abs(a*c+b*d)<1e-5 && Math.abs(Math.hypot(a,b)-Math.hypot(c,d))<1e-5,
+            "The head must remain rigid through body turns and flight");
+        if (clip==="idle" || clip==="turn") {
+            const foot = point(frame.matrix,rig.localFoot);
+            assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]-rig.foot[1])<.001,"Perched feet drifted from the finial");
+            assert.ok(frame.head.length && frame.pupil.length && frame.body.length,"Incomplete perched silhouette");
+        }
+    }
+}
+assert.ok(beta.turn.some(f=>Math.hypot(f.matrix[0],f.matrix[1])<.25), "Missing edge-on turn sample");
+assert.ok(beta.round.some(f=>f.items.some(i=>i.held)) && beta.bonus.some(f=>f.items.filter(i=>i.fallWeight).length===4),
+    "Playback must retain the carry point and release paths");
 if (pack.before !== null) assert.ok(poses(pack.before).still.length);
 
 function embeddedImage(name, type) {

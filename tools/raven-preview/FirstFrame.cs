@@ -34,8 +34,18 @@ internal sealed class FirstFrame(Drawing drawing)
             candleLayer.Add(body);
             if (candle.Lit) flameLayer.Add(Flame(candle, i));
         }
-        var raven = poster.Layer("bird", bird.art);
-        raven.SetAttributeValue("transform", "matrix(" + string.Join(" ", bird.matrix.Select(Number)) + ")");
+        var raven = Group("bird");
+        var torso = poster.Layer("body", bird.body);
+        var head = poster.Layer("head", bird.head);
+        var pupil = poster.Layer("pupil", bird.pupil);
+        var wing = poster.Layer("wing", bird.wing);
+        string Matrix(float[] values) => "matrix(" + string.Join(" ", values.Select(Number)) + ")";
+        torso.SetAttributeValue("transform", Matrix(bird.matrix));
+        head.SetAttributeValue("transform", Matrix(bird.headMatrix));
+        pupil.SetAttributeValue("transform", $"translate({Number(bird.eyeOffset[0])} {Number(bird.eyeOffset[1]*bird.lid)})");
+        wing.SetAttributeValue("transform", Matrix(bird.matrix));
+        head.Add(pupil);
+        raven.Add(torso, head, wing);
         raven.SetAttributeValue("opacity", Number(bird.alpha));
         root.Add(candleLayer, flameLayer, Relic(), raven);
         File.WriteAllText(path, root.ToString(SaveOptions.DisableFormatting));

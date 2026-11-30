@@ -36,7 +36,14 @@ var altars = Enumerable.Range(0, 4).Select(i => draw.Layer(pen => RavenSacrifice
     pen.At(RavenLayout.Altar), RavenSacrificeArtHooks.Radius, i is 1 or 2, i == 2, i == 3 ? 1 : 0))).ToArray();
 var scene = new Clips(draw, timings);
 var idle = scene.Idle();
-var grid = scene.LookGrid();
+var rig = new {
+    neck = Drawing.Point(RavenBirdArtHooks.Neck), beak = Drawing.Point(RavenBirdArtHooks.BeakTip),
+    foot = Drawing.Point(bird.FootPivot), localFoot = Drawing.Point(RavenBirdArtHooks.Feet), eye = Drawing.Point(RavenBirdEyeHooks.Center),
+    limits = RavenBirdEyeHooks.Limits.Select(p => new[] {p.Inward.X,p.Inward.Y,p.Clearance}).ToArray(),
+    eyeGain = RavenBirdEyeHooks.PointerGain, follow = RavenBirdGazeHooks.FollowSeconds,
+    returnTime = RavenBirdGazeHooks.ReturnSeconds, centerRadius = RavenBirdGazeHooks.CenterRadius,
+    sideThreshold = RavenBirdGazeHooks.SideThreshold
+};
 var turn = scene.Turn();
 var round = scene.Round(false, false);
 var bonus = scene.Round(true, false);
@@ -44,7 +51,7 @@ var swallow = scene.Round(false, true);
 var reduced = scene.Round(true, false, reduced: true);
 object data = new { lamp, candles, altars, altar = Drawing.Point(RavenLayout.Altar),
     radius = Drawing.Point(RavenSacrificeArtHooks.Radius), perch = Drawing.Point(RavenLayout.Perch),
-    idle, grid, turn, round, bonus, swallow, reduced, fps = Clips.Fps, shapes = draw.Shapes };
+    idle, rig, turn, round, bonus, swallow, reduced, fps = Clips.Fps, shapes = draw.Shapes };
 const string variable = "beta";
 #endif
 using var buffer = new MemoryStream();

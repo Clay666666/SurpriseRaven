@@ -16,8 +16,10 @@
     prepareRavenFlames(assets), sky.decode()]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
-  let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0, neutral = 1;
-  let turnTime = -1, lookX = 0, lookY = 0, idleTime = 0, clock = 0, lastWatch = null;
+  let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0;
+  let turnTime = -1, idleTime = 0, clock = 0, lastWatch = null;
+  let heading = 0, aimWeight = 0, hadPointer = false, headSide = 1, eyeShift = null, releaseShift = null, wasCarrying = false;
+  const rig = beta.rig;
   const size = [1920, 1080], itemOrigin = [590, 142];
   const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
   const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', None:'栖止' };
@@ -70,11 +72,81 @@
     if (!old) drawLayer(c,model,model.altars[altar]);
     for (let i=0; i<levels.length; i++) drawLayer(c,model,model.candles[i].levels[levels[i]]);
   }
-  function bird(ctx, frame, mirror) {
+  const transformPoint = (m,[x,y]) => [m.a*x+m.c*y+m.e,m.b*x+m.d*y+m.f];
+  const angleDelta = (from,to) => Math.atan2(Math.sin(to-from),Math.cos(to-from));
+  const easeAngle = (from,to,k) => from+angleDelta(from,to)*k;
+
+  function livePose(frame, mirror, dt) {
+    const flip = mirror ? new DOMMatrix([-1,0,0,1,2*rig.foot[0],0]) : new DOMMatrix();
+    const body = flip.multiply(new DOMMatrix(frame.matrix));
+    const natural = flip.multiply(new DOMMatrix(frame.headMatrix));
+    const neck = transformPoint(natural,rig.neck), baseTip = transformPoint(natural,rig.beak);
+    const baseAngle = Math.atan2(baseTip[1]-neck[1],baseTip[0]-neck[0]);
+    const depth = Math.hypot(natural.c,natural.d);
+    let head = natural, gaze = frame.eyeOffset;
+    if (!frame.head.length) {
+      aimWeight = 0; hadPointer = false; eyeShift = null;
+    } else if (pointer || aimWeight || eyeShift) {
+      const baseSide = Math.sign(natural.a*natural.d-natural.b*natural.c);
+      if (pointer) {
+        if (!hadPointer) heading = easeAngle(baseAngle,heading,aimWeight);
+        // At contact the beak stays on the offering while the head and body move together.
+        const originX = neck[0]+frame.grip*(baseTip[0]-neck[0]), originY = neck[1]+frame.grip*(baseTip[1]-neck[1]);
+        const dx = pointer[0]-originX, dy = pointer[1]-originY;
+        if (Math.hypot(dx,dy) > rig.centerRadius)
+          heading = easeAngle(heading,Math.atan2(dy,dx),1-Math.exp(-dt/rig.follow));
+        const x = Math.cos(heading);
+        if (Math.abs(x) > rig.sideThreshold) headSide = x>0 ? -1 : 1;
+        hadPointer = true;
+        aimWeight = 1;
+      } else {
+        hadPointer = false;
+        aimWeight *= Math.exp(-dt/rig.returnTime);
+        if (aimWeight < .001) aimWeight = 0;
+      }
+      const angle = easeAngle(baseAngle,heading,aimWeight);
+      const side = aimWeight>.5 ? headSide : baseSide;
+      const axis = Math.atan2(rig.beak[1]-rig.neck[1],(rig.beak[0]-rig.neck[0])*side);
+      const cos = Math.cos(angle-axis)*depth, sin = Math.sin(angle-axis)*depth;
+      const a = cos*side, b = sin*side, c = -sin, d = cos;
+      head = new DOMMatrix([a,b,c,d,neck[0]-a*rig.neck[0]-c*rig.neck[1],neck[1]-b*rig.neck[0]-d*rig.neck[1]]);
+      if (frame.grip>0) {
+        const aimedTip=transformPoint(head,rig.beak);
+        const x=frame.grip*(baseTip[0]-aimedTip[0]), y=frame.grip*(baseTip[1]-aimedTip[1]);
+        head.e+=x; head.f+=y;
+        body.e+=x; body.f+=y;
+      }
+      if (pointer) {
+        const local = transformPoint(head.inverse(),pointer);
+        const x=(local[0]-rig.eye[0])*rig.eyeGain, y=(local[1]-rig.eye[1])*rig.eyeGain;
+        let fraction=1;
+        for (const [nx,ny,clearance] of rig.limits) {
+          const toward=-nx*x-ny*y;
+          if (toward>clearance) fraction=Math.min(fraction,clearance/toward);
+        }
+        gaze=[x*fraction,y*fraction];
+      }
+      const k=1-Math.exp(-dt/.038);
+      eyeShift=(eyeShift ?? frame.eyeOffset).map((v,i)=>v+(gaze[i]-v)*k);
+      gaze=eyeShift;
+      if (!aimWeight && Math.hypot(gaze[0]-frame.eyeOffset[0],gaze[1]-frame.eyeOffset[1]) < .005) eyeShift=null;
+    }
+    const tip = transformPoint(head,rig.beak);
+    return {body,head,gaze,carry:[tip[0],tip[1]+19*depth],shift:[tip[0]-baseTip[0],tip[1]-baseTip[1]]};
+  }
+
+  function bird(ctx, frame, pose) {
+    function layer(matrix, shapes) {
+      ctx.save(); ctx.transform(matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f);
+      drawLayer(ctx,beta,shapes); ctx.restore();
+    }
     ctx.save();
-    if (mirror) { ctx.translate(2*beta.perch[0],0); ctx.scale(-1,1); }
-    ctx.transform(...frame.matrix); ctx.globalAlpha = frame.alpha;
-    drawLayer(ctx,beta,frame.art); ctx.restore();
+    ctx.globalAlpha = Math.max(0,Math.min(1,frame.alpha));
+    layer(pose.body,frame.body);
+    layer(pose.head,frame.head);
+    layer(pose.head.translate(pose.gaze[0],pose.gaze[1]*frame.lid),frame.pupil);
+    layer(pose.body,frame.wing);
+    ctx.restore();
   }
   // A pointed ivory pendant gives the page a visible upper edge for the raven to grip.
   function relic(c, kind, at, scale=[1,1], opacity=1) {
@@ -95,36 +167,17 @@
   function hot(at) {
     return at && ((at[0]-beta.altar[0])/beta.radius[0])**2 + ((at[1]-beta.altar[1])/beta.radius[1])**2 <= 1;
   }
-  function nearest(values, target) {
-    return values.reduce((best, v, j) => Math.abs(values[best]-target) <= Math.abs(v-target) ? best : j,0);
-  }
-  function freePose(dt) {
-    const dx = pointer ? (pointer[0]-beta.perch[0])*facing : 0;
-    const dy = pointer ? pointer[1]-beta.perch[1] : 0;
+  function perchPose(dt, idle) {
     if (turnTime >= 0) {
       turnTime += dt;
       const step = Math.floor(turnTime*beta.fps);
       if (step < beta.turn.length) return [beta.turn[step],facing<0,'转身'];
-      facing *= -1; turnTime = -1; behind = 0; lookX = 0;
+      facing *= -1; turnTime = -1; behind = 0;
     }
+    const dx = pointer ? (pointer[0]-rig.foot[0])*facing : 0;
     behind = pointer && dx > (behind ? 38 : 82) ? behind+dt : 0;
     if (behind >= 1.2) { turnTime = 0; behind = idleTime = 0; return [beta.turn[0],facing<0,'转身']; }
-    idleTime += dt;
-    const idle = beta.idle[Math.floor(idleTime*beta.fps)%beta.idle.length];
-    if (!pointer) {
-      neutral += dt;
-      if (neutral > .6) {
-        return [idle,facing<0,names[idle.action]];
-      }
-    } else {
-      neutral = 0;
-      if (behind === 0 && idle.action !== 'None') return [idle,facing<0,names[idle.action]];
-    }
-    const follow = 1-Math.exp(-dt/.19);
-    lookX += (dx-lookX)*follow; lookY += (dy-lookY)*follow;
-    const grid = beta.grid;
-    const index = nearest(grid.ys,lookY)*grid.xs.length + nearest(grid.xs,lookX);
-    return [grid.poses[index],facing<0,'追视'];
+    return [idle,facing<0,pointer?'追视':names[idle.action]];
   }
   function paintStage(canvas, buffer, model, values, altar, time, reduced, paintObjects) {
     buildFloor(buffer,model,values,altar);
@@ -140,7 +193,8 @@
     const mode = selector.value, free = mode === 'free', clip = beta[mode];
     let values = steady(Number(lights.value)), altar = 1, pose, mirror = false, label, items = [], time = clock;
     if (free) {
-      [pose,mirror,label] = freePose(dt);
+      idleTime += dt;
+      [pose,mirror,label] = perchPose(dt,beta.idle[Math.floor(idleTime*beta.fps)%beta.idle.length]);
       altar = dragging && hot(pointer) ? 2 : 1;
     } else {
       const end = (clip.length-1)/beta.fps;
@@ -148,35 +202,41 @@
       const i = Math.min(clip.length-1,Math.floor(elapsed*beta.fps+1e-5)), f = clip[i];
       time = i/beta.fps;
       seek.value = i; id('time').value = time.toFixed(2)+' 秒';
-      if (mode === 'idle') { pose = f; label = names[f.action]; }
+      if (mode === 'idle') [pose,mirror,label] = perchPose(dt,f);
       else {
         pose = f.bird; label = cues[f.cue] || f.cue; values = f.light; items = f.items;
         altar = time <= .42 ? 3 : 0;
       }
     }
+    const live = livePose(pose,mirror,dt);
+    if (!items.some(item=>item.fallWeight)) releaseShift = null;
+    else if (releaseShift === null) releaseShift = wasCarrying ? live.shift : [0,0];
+    wasCarrying = items.some(item=>item.held);
     paintStage(picture,floor,beta,values,altar,time,mode==='reduced',c => {
       if (free) relic(c,1,dragging && pointer ? pointer : itemOrigin);
       for (const item of items) {
-        let at = item.at;
+        let at = item.held ? live.carry : item.at;
+        if (item.fallWeight && releaseShift) at = at.map((v,i)=>v+releaseShift[i]*item.fallWeight[i]);
         if (dropped && mode === 'round' && item.kind === 1 && time < .45) {
           const remaining = (1-Math.min(1,time/.45))**2;
           at = [at[0]+(dropped[0]-itemOrigin[0])*remaining,at[1]+(dropped[1]-itemOrigin[1])*remaining];
         }
         relic(c,item.kind,at,item.scale,item.alpha);
       }
-      bird(c,pose,mirror);
+      bird(c,pose,live);
     });
     if (compare.checked && before) paintStage(id('original'),oldFloor,before,values,0,time,mode==='reduced',c => drawLayer(c,before,before.still));
     id('activity').textContent = label;
   }
   function pause() { running = false; id('play').textContent = '播放'; }
   function reset() {
-    elapsed = 0; turnTime = -1; behind = 0; facing = 1; lookX = lookY = idleTime = 0;
+    elapsed = 0; turnTime = -1; behind = 0; facing = 1; idleTime = 0;
+    aimWeight = 0; hadPointer = false; eyeShift = releaseShift = null; wasCarrying = false;
     pointer = lastWatch = null; dragging = false; dropped = null;
     const free = selector.value === 'free';
     id('freeControls').hidden = !free; id('transport').hidden = free;
     if (!free) seek.max = beta[selector.value].length-1;
-    id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。拖动左上方吊坠到灯下石盘可试投。' : '可暂停或拖动进度条，用方向键逐帧查看。';
+    id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。拖动左上方吊坠到灯下石盘可试投。' : '可移动指针观察回放中的渡鸦；暂停或拖动进度条可逐帧查看。';
     running = true; id('play').textContent = '暂停';
   }
   function offer(at) { selector.value='round'; reset(); dropped=at; }
@@ -188,7 +248,7 @@
     if (+seek.value >= +seek.max) elapsed=0;
     running=true; id('play').textContent='暂停';
   };
-  seek.oninput = () => { pause(); elapsed=seek.value/beta.fps; };
+  seek.oninput = () => { pause(); elapsed=seek.value/beta.fps; releaseShift = null; wasCarrying = false; };
   picture.onpointermove = e => {
     pointer=coords(e);
     if (!lastWatch || Math.hypot(pointer[0]-lastWatch[0],pointer[1]-lastWatch[1])>4) {
@@ -206,7 +266,7 @@
     const at=coords(e); dragging=false;
     if (hot(at)) offer(at); else id('hint').textContent='已取消。可以再次拖入石盘。';
   };
-  function clearPointer() { pointer=lastWatch=null; dragging=false; behind=0; neutral=0; }
+  function clearPointer() { pointer=lastWatch=null; dragging=false; behind=0; hadPointer=false; }
   picture.onpointerleave = () => { if (!dragging) clearPointer(); };
   picture.onpointercancel = clearPointer;
   window.addEventListener('blur',clearPointer);

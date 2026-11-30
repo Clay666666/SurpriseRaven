@@ -5,8 +5,9 @@ using static RavenPreview.Drawing;
 
 namespace RavenPreview;
 
-internal sealed record BirdFrame(int[] art, float[] matrix, float alpha, string action);
-internal sealed record ItemFrame(int kind, float[] at, float[] scale, float alpha);
+internal sealed record BirdFrame(int[] body, int[] head, int[] pupil, int[] wing, float[] matrix,
+    float[] headMatrix, float[] eyeOffset, float lid, float grip, float alpha, string action);
+internal sealed record ItemFrame(int kind, float[] at, float[] scale, float alpha, bool held = false, float[]? fallWeight = null);
 
 internal sealed class Clips(Drawing draw, RavenTimings timings)
 {
@@ -14,10 +15,27 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
     private const int Steps = 3;
     private const double Dt = 1d / (Fps * Steps);
 
-    private BirdFrame Bird(RavenBirdMotion bird) => new(
-        bird.Visible ? draw.Layer(p => RavenBirdArtHooks.Paint(p, bird.Pose, bird.PupilOffset)) : [],
-        [.. Point(bird.Transform.X), .. Point(bird.Transform.Y), .. Point(bird.Transform.Origin)],
-        N(bird.Alpha), bird.IdleAction.ToString());
+    private static float[] Matrix(Transform2D t) => [t.X.X,t.X.Y,t.Y.X,t.Y.Y,t.Origin.X,t.Origin.Y];
+
+    private BirdFrame Bird(RavenBirdMotion bird)
+    {
+        var pose = bird.Pose;
+        int[] body = [], head = [], pupil = [], wing = [];
+        if (bird.Visible)
+        {
+            body = draw.Layer(p => RavenBirdArtHooks.PaintBody(p, pose));
+            wing = draw.Layer(p => RavenBirdArtHooks.PaintNearWing(p, pose));
+            var full = draw.Layer(p => RavenBirdArtHooks.PaintHead(p, pose, Vector2.Zero));
+            var eye = draw.Layer(p => RavenBirdEyeHooks.Paint(p, pose.Blink, Vector2.Zero));
+            if (!full.AsSpan(full.Length-eye.Length).SequenceEqual(eye))
+                throw new InvalidOperationException("The exported head and open eye must use the same painted eye geometry.");
+            // The aperture follows the head. The remaining eye shapes translate within it.
+            pupil = eye[1..];
+            head = full[..^pupil.Length];
+        }
+        return new(body, head, pupil, wing, Matrix(bird.Transform), Matrix(bird.NaturalHeadWorld), Point(bird.PupilOffset),
+            1 - .88f * pose.Blink, bird.GrabAnchorWeight, N(bird.Alpha), bird.IdleAction.ToString());
+    }
 
     private static RavenBirdMotion NewBird(bool reduced = false) => new(RavenLayout.Perch, 7919) { ReducedMotion = reduced };
 
@@ -33,23 +51,6 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
             frames.Add(Bird(bird));
         } while (frames.Count < Fps*90 && (seen.Count < 3 || bird.IdleAction != RavenIdleAction.None));
         return frames.ToArray();
-    }
-
-    // Equilibrium poses for steering a standalone file without loading an engine.
-    internal object LookGrid()
-    {
-        int[] xs = [-900, -480, -240, -120, -48, 0, 48, 120, 240, 480, 900];
-        int[] ys = [-650, -260, -130, -65, -24, 0, 24, 65, 130, 260, 650];
-        var poses = new List<BirdFrame>();
-        foreach (int y in ys)
-        foreach (int x in xs)
-        {
-            var bird = NewBird();
-            Vector2 pointer = RavenLayout.Perch + new Vector2(x, y);
-            for (int i = 0; i < 54; i++) bird.Update(Dt, pointer);
-            poses.Add(Bird(bird));
-        }
-        return new { xs, ys, poses };
     }
 
     internal BirdFrame[] Turn()
@@ -112,15 +113,19 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
                 items.Add(new(1, Point(at), [size,size], 1));
             }
             if (carry != 0 && bird.Visible && !reduced)
-                items.Add(new(carry, Point(bird.CarryPosition), Point(Vector2.One * (56f/96 * bird.Depth)), N(bird.Alpha)));
+                items.Add(new(carry, Point(bird.CarryPosition), Point(Vector2.One * (56f/96 * bird.Depth)), N(bird.Alpha), held: true));
             if (drop >= 0)
             {
                 for (int i = 0; i < (bonus ? 4 : 1); i++)
                 {
                     double duration = reduced ? Math.Min(.30, timings.DropFall) : timings.DropFall;
-                    var pose = RavenRewardDeliveryHooks.Sample(release, bonus ? RavenLayout.Slots[i] : RavenLayout.Altar,
-                        (float)((t-drop)/duration), i, reduced, i == 0 ? heldWidth/holderWidth : .52f);
-                    items.Add(new(bonus && i == 0 ? 1 : 2+i, Point(pose.Center), Point(pose.Scale * (holderWidth/96)), N(pose.Opacity)));
+                    var home = bonus ? RavenLayout.Slots[i] : RavenLayout.Altar;
+                    float progress = (float)((t-drop)/duration);
+                    var pose = RavenRewardDeliveryHooks.Sample(release, home, progress, i, reduced, i == 0 ? heldWidth/holderWidth : .52f);
+                    // The path interpolates each axis independently. Move its origin with the live beak.
+                    var weight = RavenRewardDeliveryHooks.Sample(Vector2.One, Vector2.Zero, progress, i, reduced).Center;
+                    items.Add(new(bonus && i == 0 ? 1 : 2+i, Point(pose.Center), Point(pose.Scale * (holderWidth/96)), N(pose.Opacity),
+                        fallWeight: Point(weight)));
                 }
             }
             var light = candles.Select((c, i) =>
