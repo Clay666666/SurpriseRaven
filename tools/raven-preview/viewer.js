@@ -76,7 +76,7 @@
   }
   // A pointed ivory pendant gives the page a visible upper edge for the raven to grip.
   function relic(c, kind, at, scale=[1,1], opacity=1) {
-    c.save(); c.translate(...at); c.scale(...scale); c.globalAlpha = opacity;
+    c.save(); c.translate(...at); c.scale(1.5*scale[0],1.5*scale[1]); c.globalAlpha = opacity;
     const hues = ['','#d7c69d','#7baf9c','#ad85a4','#c2905f','#7c95b7'];
     c.fillStyle = '#4e3927'; c.strokeStyle = '#17151b'; c.lineWidth = 3;
     c.beginPath(); c.ellipse(0,-21,6,8,0,0,2*Math.PI); c.fill(); c.stroke();

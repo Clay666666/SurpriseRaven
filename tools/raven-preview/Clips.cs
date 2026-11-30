@@ -77,6 +77,8 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
         bool stake = true;
         double drop = -1, extinguish = -1;
         Vector2 release = default;
+        float heldWidth = 56;
+        const float holderWidth = 120;
         string cueName = "";
         for (int tick = 0; tick*Dt < timeline.TimeOf(RavenCue.Finish) + .7; tick++)
         {
@@ -91,7 +93,9 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
                     case RavenCue.Grab: stake = false; carry = 1; break;
                     case RavenCue.Gone: carry = 0; break;
                     case RavenCue.ReturnStart: carry = bonus ? 1 : 2; break;
-                    case RavenCue.Drop: carry = 0; drop = t; release = bird.CarryPosition; break;
+                    case RavenCue.Drop:
+                        carry = 0; drop = t; release = bird.CarryPosition; heldWidth = 56 * bird.Depth;
+                        break;
                     case RavenCue.Ignite: lights = 4; break;
                     case RavenCue.Extinguish: lights = -1; extinguish = t; break;
                 }
@@ -104,17 +108,19 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
             {
                 float u = Math.Clamp((float)(t / timings.OfferFly), 0, 1);
                 var at = new Vector2(590, 142).Lerp(RavenRewardDeliveryHooks.OfferingCenter, 1-(1-u)*(1-u));
-                items.Add(new(1, Point(at), [1,1], 1));
+                float size = N(Mathf.Lerp(1f, .64f, u));
+                items.Add(new(1, Point(at), [size,size], 1));
             }
             if (carry != 0 && bird.Visible && !reduced)
-                items.Add(new(carry, Point(bird.CarryPosition), [N(.55f*bird.Depth),N(.55f*bird.Depth)], N(bird.Alpha)));
+                items.Add(new(carry, Point(bird.CarryPosition), Point(Vector2.One * (56f/96 * bird.Depth)), N(bird.Alpha)));
             if (drop >= 0)
             {
                 for (int i = 0; i < (bonus ? 4 : 1); i++)
                 {
+                    double duration = reduced ? Math.Min(.30, timings.DropFall) : timings.DropFall;
                     var pose = RavenRewardDeliveryHooks.Sample(release, bonus ? RavenLayout.Slots[i] : RavenLayout.Altar,
-                        (float)((t-drop)/timings.DropFall), i, reduced);
-                    items.Add(new(bonus && i == 0 ? 1 : 2+i, Point(pose.Center), Point(pose.Scale), N(pose.Opacity)));
+                        (float)((t-drop)/duration), i, reduced, i == 0 ? heldWidth/holderWidth : .52f);
+                    items.Add(new(bonus && i == 0 ? 1 : 2+i, Point(pose.Center), Point(pose.Scale * (holderWidth/96)), N(pose.Opacity)));
                 }
             }
             var light = candles.Select((c, i) =>
