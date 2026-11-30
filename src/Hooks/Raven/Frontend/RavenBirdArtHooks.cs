@@ -10,7 +10,9 @@ internal static class RavenBirdArtHooks
     internal static readonly Color Plumage = new(0.105f, 0.112f, 0.185f), Shadow = new(0.055f, 0.051f, 0.09f);
     internal static readonly Color Indigo = new(0.215f, 0.244f, 0.365f), Sheen = new(0.37f, 0.47f, 0.57f);
     private static readonly Color CandleRim = new(0.57f, 0.37f, 0.26f), Foot = new(0.33f, 0.29f, 0.32f);
-    private static readonly Vector2 Neck = new(-34, -30), Shoulder = new(-30, -18), TailRoot = new(38, 2);
+    internal static readonly Vector2 Neck = new(-34, -30);
+    internal static readonly Vector2 BeakAxis = (BeakTip - Neck).Normalized();
+    private static readonly Vector2 Shoulder = new(-30, -18), TailRoot = new(38, 2);
     private static readonly Vector2[] Torso =
     [
         .. RavenPen.Curve([new(-36, -38), new(-7, -36), new(21, -24), new(50, -6)], 5, false),
@@ -52,11 +54,7 @@ internal static class RavenBirdArtHooks
     internal static Transform2D HeadTransform(float rotation) =>
         new Transform2D(rotation, Neck) * new Transform2D(0, -Neck);
 
-    internal static Transform2D HeadTransform(in RavenBirdPose pose) =>
-        new Transform2D(pose.Head, new Vector2(1 - 0.56f * pose.Yaw, 1), 0, Neck + pose.NeckOffset)
-        * new Transform2D(0, -Neck);
-
-    internal static void Paint(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset = default)
+    internal static void PaintBody(RavenPen pen, in RavenBirdPose pose)
     {
         if (pose.TurnFront > 0.02f) RavenBirdTurnArtHooks.Paint(pen, pose);
         bool spread = pose.Flight >= 0.35f;
@@ -70,8 +68,11 @@ internal static class RavenBirdArtHooks
         pen.Stroke(Torso, Ink, 3, true);
         Legs(pen, pose, Foot, pose.FootLift);
         if (!spread) PaintFoldedWing(pen.Around(Shoulder, -0.12f * pose.Ruffle - 0.3f * pose.Flight));
-        PaintHead(pen.With(HeadTransform(pose)), pose, pupilOffset);
-        if (spread) RavenBirdWingArtHooks.Paint(pen, pose, far: false);
+    }
+
+    internal static void PaintNearWing(RavenPen pen, in RavenBirdPose pose)
+    {
+        if (pose.Flight >= 0.35f) RavenBirdWingArtHooks.Paint(pen, pose, far: false);
     }
 
     private static void PaintTail(RavenPen pen)
@@ -94,7 +95,7 @@ internal static class RavenBirdArtHooks
         pen.Stroke(Mantle, Ink, 2.6f, true);
     }
 
-    private static void PaintHead(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset)
+    internal static void PaintHead(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset)
     {
         pen.Ramp(Head, Indigo, Shadow, new Vector2(-49, -65), new Vector2(-51, -17));
         pen.Fill([new(-72, -55), new(-64, -62), new(-54, -65), new(-41, -64), new(-32, -59),

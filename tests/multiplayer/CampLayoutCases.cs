@@ -97,7 +97,7 @@ internal static class CampLayoutCases
         {
             if (!bird.Visible || bird.Alpha < 0.005f) return;
             var painter = new Silhouette();
-            RavenBirdArtHooks.Paint(new RavenPen(painter).With(bird.Transform), bird.Pose, bird.PupilOffset);
+            bird.Paint(new RavenPen(painter));
             result.Add(new(flight, time, painter.Bounds ?? throw new Exception("Visible raven produced no artwork")));
         }
         RavenBirdCuesHooks.Intro(bird);

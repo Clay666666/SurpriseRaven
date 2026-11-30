@@ -3,7 +3,7 @@ using Godot;
 namespace SurpriseRaven.Hooks.Raven;
 
 // Articulation of the painted raven: Flight blends perched (folded) into airborne (spread) wings.
-internal struct RavenBirdPose { internal float Flight, Lift, Fold, Head, Yaw, Beak, Blink, Ruffle, Tail, Legs, Crouch, FootLift, FarFootLift, TurnFront; internal Vector2 NeckOffset; }
+internal struct RavenBirdPose { internal float Flight, Lift, Fold, Head, Beak, Blink, Ruffle, Tail, Legs, Crouch, FootLift, FarFootLift, TurnFront; internal Vector2 NeckOffset; }
 
 // Engine-free raven motion shared by the stage and the offline preview. Wingbeats accumulate phase,
 // so frequency and amplitude changes never jump; body pitch, bob and facing follow the flight path.
@@ -16,6 +16,7 @@ internal sealed partial class RavenBirdMotion
     private double _flightTime, _idle, _caw, _crouch, _fade, _phase, _nextBlink = 3, _nextRuffle = 7;
     private float _amp, _mid, _hz = CruiseHz, _pitch, _speed, _accel, _alphaFrom = 1, _alphaTo = 1, _bob;
     private RavenBirdPose _pose;
+    private float _bodyStretch = 1;
 
     internal RavenBirdMotion(Vector2 perch, int? seed = null)
     {
@@ -37,14 +38,15 @@ internal sealed partial class RavenBirdMotion
     internal RavenBirdPose Pose => _pose;
     internal float WingPhase => (float)_phase;
     internal float WingHz => _hz;
-    internal Vector2 Scale => new(MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing) * Depth, Depth);
+    internal Vector2 Scale => new(MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing) * Depth, _bodyStretch * Depth);
     internal Transform2D Transform => new(Rotation, Scale, 0, Position);
+    internal Vector2 FootPivot => Transform * RavenBirdArtHooks.Feet;
 
     internal void Perch()
     {
         // Already arriving at the perch: let the landing settle instead of snapping.
         if (Visible && _path is not null && _landing) return;
-        if (Visible && _path is null && Position.DistanceTo(PerchPoint) < 4) return;
+        if (Visible && _path is null && FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4) return;
         ResetToPerch();
     }
 
@@ -59,6 +61,8 @@ internal sealed partial class RavenBirdMotion
         _amp = _mid = _bob = _pitch = _speed = _accel = Rotation = 0;
         _fade = _alphaFrom = _alphaTo = 1;
         _hz = CruiseHz;
+        _bodyStretch = 1;
+        ResetGaze();
         Visible = true;
         Depth = Alpha = Facing = 1;
         Position = PerchPoint;
@@ -84,6 +88,7 @@ internal sealed partial class RavenBirdMotion
             _fade = 0;
             return;
         }
+        _bodyStretch = 1;
         var points = route.ToArray();
         // Continue from the current pose: the path carries position, depth and opacity; the bob rides on top.
         if (fromPerch || airborne) points[0] = new RavenRoutePoint(Position - new Vector2(0, _bob), Depth, Alpha);
@@ -122,9 +127,7 @@ internal sealed partial class RavenBirdMotion
         if (!Visible) return;
         if (_path is not null) UpdateFlight(dt);
         else UpdatePerched(dt, pointer);
-        Vector2? eyeTarget = Flying || _crouch > 0 ? (_landing ? RavenLayout.Altar : OfferingCenter) : pointer;
-        var desired = RavenBirdEyeHooks.Offset(Transform * RavenBirdArtHooks.HeadTransform(_pose), eyeTarget);
-        PupilOffset = PupilOffset.Lerp(desired, 1 - Mathf.Exp(-dt / 0.038f));
+        UpdateGaze(dt, pointer);
     }
 
     private void UpdateFlight(float dt)
@@ -155,17 +158,24 @@ internal sealed partial class RavenBirdMotion
         _pose.Crouch = Lag(_pose.Crouch, 0, dt, 0.08f);
         if (Mathf.Abs(velocity.X) > 30) Facing = Mathf.MoveToward(Facing, velocity.X < 0 ? 1 : -1, dt * TurnRate);
         _pitch = Lag(_pitch, Pitch(velocity, flare), dt, 0.12f);
-        Rotation = (_pitch - 0.08f * _pose.Crouch) * Facing;
-        _pose.Head = -0.45f * _pitch;
+        // The torso levels before its feet meet the finial. Starting the next
+        // frame with a new angular velocity would jerk the body around its feet.
+        float level = _landing ? Mathf.SmoothStep(0, 0.32f, remaining) : 1;
+        Rotation = (_pitch * level - 0.08f * _pose.Crouch) * Facing;
+        _pose.Head = -0.45f * _pitch * level;
         _pose.Tail = 0.3f * flare - 0.15f * _pitch;
         // Downstroke lifts the body slightly; the bob fades out with the wingbeat amplitude.
         _bob = -4f * _amp * Mathf.Sin(stroke) * depth * (1 - flare);
         Position = at + new Vector2(0, _bob);
         Depth = depth;
         Alpha = alpha;
+        // Carry the foot pivot into the landing over the braking arc. The last
+        // airborne frame then uses the same anchor as the next perched frame.
+        if (_landing)
+            Position += (RavenBirdArtHooks.Feet - Transform.BasisXform(RavenBirdArtHooks.Feet)) * flare;
         UpdateContactPose(dt);
         if (tau < 1) return;
-        if (_landing) { _path = null; _idle = 0; Position = PerchPoint; }
+        if (_landing) { _path = null; _idle = 0; _pitch = 0; }
         else Visible = alpha > 0.01f;
     }
 

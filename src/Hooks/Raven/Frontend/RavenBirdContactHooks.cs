@@ -6,14 +6,13 @@ internal sealed partial class RavenBirdMotion
 {
     private double _contactAt = -1;
     internal static Vector2 OfferingCenter => RavenLayout.Altar - new Vector2(0, 22);
-    internal Vector2 BeakPosition => Transform * RavenBirdArtHooks.HeadTransform(_pose) * RavenBirdArtHooks.BeakTip;
+    internal Vector2 BeakPosition => HeadWorld * RavenBirdArtHooks.BeakTip;
     internal Vector2 CarryPosition => BeakPosition + new Vector2(0, 19 * Depth);
 
     private void UpdateContactPose(float dt)
     {
         _pose.TurnFront = 1 - Mathf.Abs(Facing);
         _pose.FootLift = _pose.FarFootLift = 0;
-        _pose.Yaw = Lag(_pose.Yaw, 0, dt, 0.08f);
         _pose.Ruffle = _pose.Blink = 0;
         _pose.NeckOffset = Vector2.Zero;
         if (_contactAt < 0) return;
@@ -36,8 +35,9 @@ internal sealed partial class RavenBirdMotion
         if (reach > 0 && Mathf.Abs(Facing) > 0.5f)
         {
             float grip = Mathf.SmoothStep(-0.155f, -0.035f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.19f, relative));
-            var correction = Transform.AffineInverse().BasisXform(OfferingCenter - CarryPosition).LimitLength(54);
-            _pose.NeckOffset += correction * grip;
+            var scriptedCenter = NaturalHeadWorld * RavenBirdArtHooks.BeakTip + new Vector2(0, 19 * Depth);
+            var correction = Transform.AffineInverse().BasisXform(OfferingCenter - scriptedCenter);
+            _pose.NeckOffset += correction.LimitLength(54) * grip;
         }
     }
 }

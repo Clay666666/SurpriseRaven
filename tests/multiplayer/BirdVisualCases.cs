@@ -11,6 +11,7 @@ internal static class BirdVisualCases
             TestAttention(fps);
             TestFlight(fps);
             TestInterruptedTurn(fps);
+            BirdCircleCases.Run(fps);
         }
         TestNewRound();
         TestEyeEnvelope();
@@ -27,11 +28,13 @@ internal static class BirdVisualCases
         {
             for (int i = 0; i < (int)Math.Round(duration * fps); i++) bird.Update(dt, point);
         }
+        var rest = bird.BeakDirection;
         bird.Update(dt, front);
-        Check(bird.PupilOffset.X < 0 && bird.Pose.Head > 0 && bird.Pose.Head < 0.12f,
-            "Eye leads neck on the first frame");
+        Check(bird.PupilOffset.LengthSquared() > 0 && bird.BeakDirection.Dot(rest) > 0.9f,
+            "The eyes respond as the neck starts following the pointer");
         Watch(0.9, behind);
-        Check(!bird.Turning && bird.Pose.Yaw > 0.45f && bird.Facing == 1, "Only the head reacts to a short look behind");
+        Check(!bird.Turning && bird.Facing == 1 && bird.BeakDirection.Dot((behind-bird.NeckWorld).Normalized()) > 0.995f,
+            "The beak can already point behind while both feet retain the original stance");
         Watch(0.1, RavenLayout.Perch);
         Watch(0.7, behind);
         Check(!bird.Turning && bird.Facing == 1, "Crossing the central dead zone resets turn dwell");
@@ -43,7 +46,8 @@ internal static class BirdVisualCases
         Watch(0.7, behind);
         Check(!bird.Turning && bird.Facing == -1, "Raven settles facing the pointer on the opposite side");
         Watch(1.9, null);
-        Check(bird.PupilOffset.Length() < 0.02f && Math.Abs(bird.Pose.Head) < 0.02f, "Lost pointer releases eyes and neck");
+        Check(bird.PupilOffset.Length() < 0.02f && bird.BeakDirection.Dot(new Vector2(-rest.X,rest.Y)) > .999f,
+            "Losing the pointer restores the resting gaze for the current facing");
 
         var reduced = new RavenBirdMotion(RavenLayout.Perch, 1) { ReducedMotion = true };
         for (int i = 0; i < 16 * fps; i++) reduced.Update(dt, behind);
@@ -62,20 +66,24 @@ internal static class BirdVisualCases
         var bird = new RavenBirdMotion(RavenLayout.Perch, 52);
         RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, timings);
         double dt = 1.0 / fps;
+        Vector2 target = RavenLayout.Perch + new Vector2(450, -150);
         float gape = 0;
         for (int i = 0; i < (int)Math.Round(timings.FlyAway * timings.GrabFraction * fps); i++)
         {
-            bird.Update(dt, RavenLayout.Perch + new Vector2(450, -150));
+            bird.Update(dt, target);
             if (i * dt > 0.65) gape = Math.Max(gape, bird.Pose.Beak);
         }
         Check(gape > 0.8f && bird.Pose.Beak < 0.34f, "Jaws open on approach and grip at contact");
-        var head = bird.Transform * RavenBirdArtHooks.HeadTransform(bird.Pose);
-        Check(bird.BeakPosition.IsEqualApprox(head * RavenBirdArtHooks.BeakTip)
+        Check(bird.BeakPosition.IsEqualApprox(bird.HeadWorld * RavenBirdArtHooks.BeakTip)
             && bird.CarryPosition.DistanceTo(RavenBirdMotion.OfferingCenter) < 6, "Pose, upper beak and carried offering agree");
+        Check(bird.BeakDirection.Dot((target - bird.NeckWorld).Normalized()) > .98f,
+            "Picking up the offering retains the actual pointer bearing");
         RavenBirdCuesHooks.Apply(bird, RavenCue.Gone, timings);
         RavenBirdCuesHooks.Apply(bird, RavenCue.ReturnStart, timings);
-        for (int i = 0; i < Math.Round(timings.DropAt * fps); i++) bird.Update(dt);
+        for (int i = 0; i < Math.Round(timings.DropAt * fps); i++) bird.Update(dt, target);
         Check(bird.Pose.Beak > 0.8f && bird.CarryPosition.Y > bird.BeakPosition.Y, "Returned relic releases below the open jaws");
+        Check(bird.BeakDirection.Dot((target - bird.NeckWorld).Normalized()) > .98f,
+            "Releasing the item keeps the head on the pointer");
     }
 
     private static void TestInterruptedTurn(int fps)
@@ -129,8 +137,7 @@ internal static class BirdVisualCases
         foreach (float direction in new[] { -1f, -0.02f, 0.02f, 1f })
         {
             var body = new Transform2D(0.2f, new Vector2(direction * 0.9f, 0.9f), 0, RavenLayout.Perch);
-            var pose = new RavenBirdPose { Head = -0.32f, Yaw = 0.42f, NeckOffset = new(5, -3) };
-            var head = body * RavenBirdArtHooks.HeadTransform(pose);
+            var head = body * RavenBirdArtHooks.HeadTransform(-0.32f);
             for (int bearing = 0; bearing < 16; bearing++)
             {
                 var toward = Vector2.FromAngle(Mathf.Tau * bearing / 16);

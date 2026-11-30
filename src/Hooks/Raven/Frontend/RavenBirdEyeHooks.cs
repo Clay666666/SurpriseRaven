@@ -11,8 +11,8 @@ internal static class RavenBirdEyeHooks
     private static readonly Vector2[] Iris = Ellipse(Center, 2.8f, 2.7f, 16)[..^1];
     private static readonly Vector2[] Pupil = Ellipse(Center, 1.8f, 2.0f, 12)[..^1];
     private static readonly Vector2[] Glint = Ellipse(Center + new Vector2(-0.85f, -1), 0.88f, 0.8f, 8)[..^1];
-    private static readonly (Vector2 Inward, float Clearance)[] Limits = EyeLimits();
-    private const float PointerGain = 0.0125f;
+    internal static readonly (Vector2 Inward, float Clearance)[] Limits = EyeLimits();
+    internal const float PointerGain = 0.0125f;
 
     internal static Vector2 Offset(Transform2D headToViewport, Vector2? pointer)
     {

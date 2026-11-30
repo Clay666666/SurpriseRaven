@@ -15,7 +15,7 @@ internal sealed partial class RavenBirdHooks : Node2D
     {
         Name = "Raven";
         AddChild(_carry);
-        Draw += () => RavenBirdArtHooks.Paint(new RavenPen(new RavenCanvasPainter(this)), _motion.Pose, _motion.PupilOffset);
+        Draw += () => _motion.Paint(new RavenPen(new RavenCanvasPainter(this)));
         Apply();
     }
 
@@ -74,14 +74,13 @@ internal sealed partial class RavenBirdHooks : Node2D
     private void Apply()
     {
         Visible = _motion.Visible;
-        Transform = _motion.Transform;
         float haze = Mathf.Clamp((1 - _motion.Depth) / 0.6f, 0, 1) * 0.55f;
         Modulate = new Color(Colors.White.Lerp(Haze, haze), _motion.Alpha);
         // The carried relic hangs from the beak but never reads mirrored.
         if (_carry.Visible)
         {
             var hanging = new Transform2D(0, Vector2.One * (_carryScale * _motion.Depth), 0, _motion.CarryPosition);
-            _carry.Transform = _motion.Transform.AffineInverse() * hanging;
+            _carry.Transform = hanging;
         }
     }
 }
