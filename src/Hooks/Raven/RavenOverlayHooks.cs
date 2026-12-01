@@ -1,4 +1,5 @@
 using Godot;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens;
@@ -17,6 +18,9 @@ internal static partial class RavenOverlayHooks
     private static RavenExitCoordinatorHooks ExitCoordinator = new();
     private static bool _leaving => ExitCoordinator.IsRunning;
     private static string? _resultMessage;
+    private static readonly System.Reflection.FieldInfo? ScreensField = AccessTools.Field(typeof(NOverlayStack), "_overlays");
+    internal static IReadOnlyList<IOverlayScreen>? NativeScreens(NOverlayStack stack) =>
+        ScreensField?.GetValue(stack) as IReadOnlyList<IOverlayScreen>;
     internal static bool HasOpenPanel => _entering || (_panel is not null && GodotObject.IsInstanceValid(_panel));
     internal static bool InPanelOperation => _inPanelOperation;
     internal static void ShowShortagePop()
@@ -92,10 +96,19 @@ internal static partial class RavenOverlayHooks
         Logger.Log("[Raven] Lamp overlay opened.");
     }
 
-    // Terminal reward screens remain in the stack even after every reward is claimed.
-    // A deferred map request means the player explicitly pressed Proceed/Map instead.
-    internal static bool CanCoverStack(NOverlayStack stack) => stack.ScreenCount == 0
-        || stack.Peek() is NRewardsScreen rewards && (rewards.IsComplete || RavenMapGateHooks.HasDeferredMap);
+    internal static bool CanCoverStack(NOverlayStack stack) => CanCoverStack(stack, RavenMapGateHooks.HasDeferredMap);
+
+    // The native terminal overlay stays mounted when the player proceeds to the map.
+    internal static bool CanCoverStack(NOverlayStack stack, bool hasDeferredMap)
+    {
+        var top = stack.Peek();
+        if (top is null || RavenCrystalSphereHooks.IsSettled(top)) return true;
+        if (top is not NRewardsScreen rewards || (!rewards.IsComplete && !hasDeferredMap)) return false;
+        // A map attempt can arrive between two card picks. The sphere below that
+        // rewards page is still waiting for the entire native reward set to finish.
+        return stack.ScreenCount == 1 || NativeScreens(stack) is { } screens
+            && !screens.Any(RavenCrystalSphereHooks.IsUnsettled);
+    }
 
     internal static void Dismiss()
     {

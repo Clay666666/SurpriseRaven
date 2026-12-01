@@ -37,6 +37,7 @@ internal static class Program
         ContributorKeepsReward();
         OnlyEligibleVoters();
         Singleplayer();
+        CrystalSphereCases.Run();
         NetworkCases.Run();
         CampLayoutCases.Run();
         PetVisualCases.Run();

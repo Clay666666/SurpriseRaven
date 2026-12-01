@@ -179,6 +179,14 @@ try {
     CheckMember NClickableControl field _isPressed 'System.Boolean'
     CheckMember NClickableControl field _ignoreDragThreshold 'System.Single'
     CheckMember NTreasureRoom field _isRelicCollectionOpen 'System.Boolean'
+    $crystal = Lookup NCrystalSphereScreen
+    $nativeProceed = if ($GameVersion -eq '0.111.1') { 'ProceedFromTerminalRewardsScreen' } else { 'Proceed' }
+    $crystalButton = $crystal.Methods | Where-Object Name -CEQ 'OnProceedButtonPressed'
+    $proceedCalls = @($crystalButton.Body.Instructions | Where-Object {
+        $_.OpCode.Name -in 'call','callvirt' -and $_.Operand.DeclaringType.FullName -ceq 'MegaCrit.Sts2.Core.Runs.RunManager' -and
+        $_.Operand.Name -ceq $nativeProceed
+    } | ForEach-Object ToString)
+    Record 'navigation' 'Crystal sphere Proceed uses the native version-specific run route' ($proceedCalls.Count -eq 1) $proceedCalls
     if ($GameVersion -eq '0.114.0') {
         CheckMember 'MegaCrit.Sts2.Core.Models.Relics.Byrdine' getter Hair 'System.String'
     }

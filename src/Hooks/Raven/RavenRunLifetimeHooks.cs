@@ -24,6 +24,7 @@ internal sealed class RavenRunLifetimeHooks(Player? player, long generation)
     {
         __state = CleaningUp;
         CleaningUp = true;
+        RavenCrystalSphereProceedHooks.Reset();
         RavenServiceHooks.ChangeRun(null);
     }
 
