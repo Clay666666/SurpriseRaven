@@ -63,7 +63,11 @@ try {
     $ravenSource = Join-Path $testRoot ([string]::Concat('Raven Assets ', [char]0x6D4B, [char]0x8BD5))
     $ravenSpec = Get-Content -LiteralPath (Join-Path $repoRoot 'assets\raven\raven-assets.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Write-RavenTestMedia $ravenSpec $ravenSource
-    Copy-Item -LiteralPath (Join-Path $ravenSource 'stone') -Destination (Join-Path $fixtureRoot 'assets\raven') -Recurse
+    foreach ($art in @($ravenSpec.assets | Where-Object { $_.PSObject.Properties['origin'] -and $_.origin -eq 'project' })) {
+        $destination = Join-Path (Join-Path $fixtureRoot 'assets\raven') $art.source
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $ravenSource $art.source) -Destination $destination
+    }
     Write-TestJson (Join-Path $fixtureRoot 'assets\raven\raven-assets.json') $ravenSpec
     Set-Content -LiteralPath (Join-Path $fixtureRoot '.env') -Value "RAVEN_ASSETS_DIR=$ravenSource" -Encoding UTF8
     Write-TestJson (Join-Path $dataRoot 'sts2.runtimeconfig.json') @{ runtimeOptions = @{ tfm = 'net9.0' } }
@@ -209,7 +213,9 @@ public static class NativeToolStub {
     Assert-True (Test-Path -LiteralPath (Join-Path $assetRun 'assets\SurpriseRaven\SurpriseRaven\raven\frontend.json')) 'Frontend config must be staged.'
     $packReport = Get-Content -LiteralPath (Join-Path $assetRun 'SurpriseRaven-pck-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True (@($packReport.entries | Where-Object { $_.path -eq 'res://SurpriseRaven/raven/textures/flame.png' }).Count -eq 1) 'PCK report must list staged raven media.'
-    Assert-True (@($packReport.entries | Where-Object { $_.path -in 'res://SurpriseRaven/raven/textures/ground.webp', 'res://SurpriseRaven/raven/textures/stairs.webp' }).Count -eq 2) 'PCK report must list both project stone textures.'
+    foreach ($texture in @('ground','stairs','starfield')) {
+        Assert-True (@($packReport.entries | Where-Object path -eq "res://SurpriseRaven/raven/textures/$texture.webp").Count -eq 1) "PCK report must list the project texture $texture."
+    }
     $env:SURPRISE_RAVEN_TEST_FAIL_BUILD = 'STS2MenuControl'
     Run-Build -Extra @('-IncludeControlMods') -ShouldSucceed $false | Out-Null
     Assert-True (Test-Path -LiteralPath $sentinel) 'Failure in the last control mod must not deploy the earlier successful builds.'

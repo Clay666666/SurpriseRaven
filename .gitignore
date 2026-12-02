@@ -77,10 +77,11 @@ opencode.jsonc
 # Cloned repositories
 /Modding-Tutorial/
 
-# Third-party Raven media stays local. The two original stone paintings ship with the source.
+# Third-party Raven media stays local. Original stage art ships with the source.
 /assets/raven/*
 !/assets/raven/raven-assets.json
 !/assets/raven/raven-frontend.json
+!/assets/raven/starfield.webp
 !/assets/raven/stone/
 /assets/raven/stone/*
 !/assets/raven/stone/ground.webp

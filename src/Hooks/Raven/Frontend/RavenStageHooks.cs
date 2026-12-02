@@ -170,23 +170,6 @@ internal sealed partial class RavenStageHooks : Control
     private void AddBackdrop()
     {
         AddChild(new ColorRect { Color = new Color(0.04f, 0.05f, 0.09f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
-        if (RavenAssetsHooks.Texture("tex.sky") is { } sky)
-            AddChild(new TextureRect
-            {
-                Texture = new AtlasTexture { Atlas = sky, Region = new Rect2(1024, 380, 2048, 1152) },
-                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-                Modulate = new Color(0.62f, 0.6f, 0.72f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1,
-                TextureFilter = TextureFilterEnum.LinearWithMipmaps
-            });
-        AddChild(new TextureRect
-        {
-            Texture = new GradientTexture2D
-            {
-                Width = 256, Height = 144, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.55f), FillTo = new Vector2(1.05f, 0.55f),
-                Gradient = new Gradient { Offsets = [0f, 0.55f, 1f], Colors = [new Color(0, 0, 0, 0), new Color(0.02f, 0.02f, 0.04f, 0.35f), new Color(0.01f, 0.01f, 0.02f, 0.9f)] }
-            },
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
-            MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1
-        });
+        if (RavenAssetsHooks.Texture("tex.starfield") is { } stars) AddChild(new RavenStarfieldHooks(stars));
     }
 }
