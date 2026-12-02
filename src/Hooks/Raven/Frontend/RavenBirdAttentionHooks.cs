@@ -2,7 +2,7 @@ using Godot;
 
 namespace SurpriseRaven.Hooks.Raven;
 
-internal enum RavenIdleAction { None, Listen, ShiftFoot, Preen, WingFlap }
+internal enum RavenIdleAction { None, Listen, ShiftFoot, Preen, WingFlap, DoubleHopShake }
 
 internal sealed partial class RavenBirdMotion
 {
@@ -12,9 +12,14 @@ internal sealed partial class RavenBirdMotion
     private Vector2? _lastPointer;
     private Vector2 _idleNeckReach;
     private RavenIdleAction _previousAction;
+    private static readonly RavenIdleAction[] Gestures = Enum.GetValues<RavenIdleAction>()
+        .Where(action => action != RavenIdleAction.None).ToArray();
     internal bool Turning => _turnTime >= 0;
     internal RavenIdleAction IdleAction { get; private set; }
     internal Vector2 PupilOffset { get; private set; }
+
+    internal void Caw() => _caw = 0.45;
+    internal void Anticipate(double duration) { ResetAttention(); _crouch = Math.Max(0.1, duration); }
 
     internal void ForgetPointer()
     {
@@ -27,7 +32,7 @@ internal sealed partial class RavenBirdMotion
         ForgetPointer();
         _turnTime = -1;
         _pose.PerchTurn = 0;
-        _pose.WingSpread = _pose.PerchWingLift = 0;
+        _pose.WingSpread = _pose.PerchWingLift = _pose.WingDrive = 0;
         _idleNeckReach = Vector2.Zero;
         _perchFacing = 1;
         EndIdle();
@@ -35,6 +40,7 @@ internal sealed partial class RavenBirdMotion
 
     private void EndIdle()
     {
+        InterruptHop();
         IdleAction = RavenIdleAction.None;
         _quietTime = Next(6, 12);
     }
@@ -54,7 +60,7 @@ internal sealed partial class RavenBirdMotion
         _pose.Crouch = Lag(_pose.Crouch, _crouch > 0 ? 1 : 0, dt, 0.08f);
         if (!ReducedMotion) Alpha = Lag(Alpha, 1, dt, 0.1f);
 
-        bool watching = Settled && _crouch <= 0 && (!ReducedMotion || _alphaTo > 0);
+        bool watching = !GazeLocked && Settled && _crouch <= 0 && (!ReducedMotion || _alphaTo > 0);
         if (!watching || pointer is { } p && !p.IsFinite()) pointer = null;
         bool moved = pointer is { } mouse && (_lastPointer is not { } previous || mouse.DistanceSquaredTo(previous) > 16);
         if (pointer is null) ForgetPointer();
@@ -72,19 +78,20 @@ internal sealed partial class RavenBirdMotion
         }
         else if ((_quietTime -= dt) <= 0)
         {
-            int count = (int)RavenIdleAction.WingFlap;
-            int first = _random.Next(1, _previousAction == RavenIdleAction.None ? count + 1 : count);
-            if (_previousAction != RavenIdleAction.None && first >= (int)_previousAction) first++;
-            IdleAction = _previousAction = (RavenIdleAction)first;
+            int lastGesture = Array.IndexOf(Gestures, _previousAction);
+            int choice = _random.Next(Gestures.Length - (lastGesture < 0 ? 0 : 1));
+            if (lastGesture >= 0 && choice >= lastGesture) choice++;
+            IdleAction = _previousAction = Gestures[choice];
             _actionTime = 0;
-            _actionLength = IdleAction switch { RavenIdleAction.Preen => 1.75, RavenIdleAction.WingFlap => 1.65, _ => 1.15 };
+            _actionLength = IdleAction switch { RavenIdleAction.Preen => 1.75, RavenIdleAction.WingFlap => 1.65,
+                RavenIdleAction.DoubleHopShake => 2.05, _ => 1.15 };
         }
 
         float gesture = IdleAction == RavenIdleAction.None ? 0 : Mathf.Pow(Mathf.Sin(Mathf.Pi * (float)(_actionTime / _actionLength)), 2);
         float pitch = 0;
         Vector2 reach = Vector2.Zero;
         float foot = 0, farFoot = 0;
-        float ruffle = 0, tail = 0, spread = 0, beat = 0;
+        float ruffle = 0, tail = 0, spread = 0, beat = 0, drive = 0;
         switch (IdleAction)
         {
             case RavenIdleAction.Listen:
@@ -104,6 +111,7 @@ internal sealed partial class RavenBirdMotion
                 spread = Mathf.SmoothStep(0, 0.20f, t) * (1 - Mathf.SmoothStep(0.80f, 1, t));
                 float beats = Mathf.Clamp((t - 0.10f) / 0.80f, 0, 1);
                 beat = Mathf.Cos(2 * Mathf.Tau * beats);
+                drive = Mathf.Sin(2 * Mathf.Tau * beats);
                 tail = -0.15f * spread * beat;
                 break;
         }
@@ -111,6 +119,7 @@ internal sealed partial class RavenBirdMotion
         _pose.WingSpread = Lag(_pose.WingSpread, spread, dt, 0.040f);
         if (_pose.WingSpread < 0.001f) _pose.WingSpread = 0;
         _pose.PerchWingLift = Lag(_pose.PerchWingLift, beat, dt, 0.028f);
+        _pose.WingDrive = Lag(_pose.WingDrive, drive, dt, 0.028f);
         if (ReducedMotion) { pitch *= 0.24f; reach *= 0.2f; }
         _pose.Head = Lag(_pose.Head, _crouch > 0 ? -0.32f : pitch, dt, 0.19f);
         _idleNeckReach = _idleNeckReach.Lerp(reach, 1 - Mathf.Exp(-dt / 0.16f));
@@ -119,8 +128,11 @@ internal sealed partial class RavenBirdMotion
             foot = RavenBirdGripArtHooks.Lift(_pose.PerchTurn, true);
             farFoot = RavenBirdGripArtHooks.Lift(_pose.PerchTurn, false);
         }
+        var hop = UpdateHop(dt);
+        bool hopping = IdleAction == RavenIdleAction.DoubleHopShake || _hopRecoveryTime >= 0;
         _pose.FootLift = Turning ? foot : Lag(_pose.FootLift, foot, dt, 0.065f);
         _pose.FarFootLift = Turning ? farFoot : 0;
+        if (hopping) _pose.FootLift = _pose.FarFootLift = hop.Tuck;
         _pose.Tail = Lag(_pose.Tail, tail, dt, 0.15f);
         if ((_nextBlink -= dt) <= 0) _nextBlink = Next(3, 5.5f);
         _pose.Blink = Mathf.SmoothStep(0, 1, 1 - Mathf.Abs((float)(_nextBlink - 0.09) / 0.09f));
@@ -132,13 +144,15 @@ internal sealed partial class RavenBirdMotion
         _bob = 0;
         // The feet grip the finial. Breathing and crouching compress the torso
         // above that joint; rotation and side changes pivot about it as well.
-        _bodyStretch = 1 - (breathe + 5 * _pose.Crouch + 2.5f * spread * (1 - beat)) / 76f;
-        Position = PerchPoint + RavenBirdArtHooks.Feet - Transform.BasisXform(RavenBirdArtHooks.Feet);
+        _bodyStretch = 1 - (breathe + 5 * _pose.Crouch + hop.Bend + 2.5f * spread * (1 - beat)) / 76f;
+        Vector2 feet = PerchPoint + RavenBirdArtHooks.Feet + Vector2.Up * HopHeight;
+        Position = feet - Transform.BasisXform(RavenBirdArtHooks.Feet);
         // Body pitch and compression take place above a stationary lamp cap.
         float side = Turning ? _turnFrom : Mathf.Sign(Facing);
-        var grip = new Transform2D(0, new Vector2(side, 1), 0, PerchPoint + RavenBirdArtHooks.Feet);
+        var grip = new Transform2D(0, new Vector2(side, 1), 0, feet);
         _pose.GripToBody = Transform.AffineInverse() * grip;
-        _pose.NeckOffset = _idleNeckReach + RavenBirdTurnArtHooks.NeckAt(_pose.PerchTurn) - RavenBirdArtHooks.Neck;
+        _pose.NeckOffset = _idleNeckReach + RavenBirdTurnArtHooks.NeckAt(_pose.PerchTurn) - RavenBirdArtHooks.Neck
+            + new Vector2(4.5f * _pose.HeadShake, -Mathf.Abs(_pose.HeadShake));
     }
 
     private float TurnFraction => Mathf.Clamp((float)(_turnTime / 0.58), 0, 1);
@@ -160,6 +174,7 @@ internal sealed partial class RavenBirdMotion
         }
         else Facing = Mathf.MoveToward(Facing, _perchFacing, dt * TurnRate);
         _pose.TurnFront = 1 - Mathf.Abs(Facing);
+        _pose.WingFacing = Facing;
         _pose.PerchTurn = Turning ? TurnFraction : 0;
     }
 }

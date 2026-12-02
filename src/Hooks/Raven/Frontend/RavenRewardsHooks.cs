@@ -127,7 +127,7 @@ internal sealed partial class RavenRewardsHooks : Control
         PickupRequested?.Invoke(entry.Request);
     }
 
-    internal void ShowStake(Texture2D? icon, Vector2 from, double duration)
+    internal void ShowStake(Texture2D? icon, Vector2 from, double duration, Action settled)
     {
         HideStake();
         _stake = new TextureRect
@@ -141,11 +141,17 @@ internal sealed partial class RavenRewardsHooks : Control
         var settledScale = Vector2.One * 0.64f;
         if (IsInsideTree() && duration > 0)
         {
-            var settle = _stake.CreateTween().SetParallel();
+            var settle = _stake.CreateTween();
             settle.TweenProperty(_stake, "position", home, duration).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            settle.TweenProperty(_stake, "scale", settledScale, duration);
+            settle.Parallel().TweenProperty(_stake, "scale", settledScale, duration);
+            settle.TweenCallback(Callable.From(settled));
         }
-        else { _stake.Position = home; _stake.Scale = settledScale; }
+        else
+        {
+            _stake.Position = home;
+            _stake.Scale = settledScale;
+            settled();
+        }
     }
 
     internal void HideStake()

@@ -6,7 +6,7 @@ internal sealed partial class RavenBirdMotion
 {
     private double _contactAt = -1;
     internal static Vector2 OfferingCenter => RavenLayout.Altar - new Vector2(0, 22);
-    internal Vector2 BeakPosition => HeadWorld * RavenBirdArtHooks.BeakTip;
+    internal Vector2 BeakPosition => HeadWorld * (RavenBirdArtHooks.MuzzleTransform(_pose.HeadShake) * RavenBirdArtHooks.BeakTip);
     internal Vector2 CarryPosition => BeakPosition + new Vector2(0, 19 * Depth);
 
     private void UpdateContactPose(float dt)

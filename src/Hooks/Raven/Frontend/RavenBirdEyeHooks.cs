@@ -6,6 +6,7 @@ namespace SurpriseRaven.Hooks.Raven;
 internal static class RavenBirdEyeHooks
 {
     internal static readonly Vector2 Center = new(-63, -53);
+    internal static float CheekShift(float shake) => 5.5f * shake;
     private static readonly Vector2[] Aperture = RavenPen.Curve(
         [new(-69.4f, -53), new(-65.7f, -56.9f), new(-60.2f, -56.1f), new(-56.9f, -54), new(-60.7f, -49.3f), new(-65.5f, -49.6f)], 3);
     private static readonly Vector2[] Iris = Ellipse(Center, 2.8f, 2.7f, 16)[..^1];

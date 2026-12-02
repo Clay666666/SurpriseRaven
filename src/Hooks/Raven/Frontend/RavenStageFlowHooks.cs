@@ -107,7 +107,7 @@ internal sealed partial class RavenStageHooks
         _timeline = new RavenTimeline(RavenFrontendConfigHooks.Current.Timings, _plan.Outcome == RavenOutcome.Swallow,
             _plan.LightsAfter > _plan.LightsBefore, _plan.DisplayOutcome == RavenOutcome.Swap);
         _rewards.Interactive = false;
-        _rewards.ShowStake(relic.Icon, from, ReducedMotion ? 0 : RavenFrontendConfigHooks.Current.Timings.OfferFly);
+        ShowRoundStake(_timeline, relic.Icon, from, ReducedMotion ? 0 : RavenFrontendConfigHooks.Current.Timings.OfferFly);
         Hud.SetMessage(RavenServiceHooks.State.LastMessage);
         Hud.SetCaption("渡鸦正在路上……");
     }

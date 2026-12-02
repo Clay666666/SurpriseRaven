@@ -12,6 +12,7 @@ internal static class BirdVisualCases
             TestFlight(fps);
             TestInterruptedTurn(fps);
             BirdCircleCases.Run(fps);
+            BirdHopCases.Run(fps);
             BirdPerchCases.Run(fps);
         }
         TestNewRound();
@@ -66,6 +67,7 @@ internal static class BirdVisualCases
             Check(failures.Count == 0, string.Join(System.Environment.NewLine, failures));
         }
         var bird = new RavenBirdMotion(RavenLayout.Perch, 52);
+        bird.SetOfferingGaze(true);
         RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, timings);
         double dt = 1.0 / fps;
         Vector2 target = RavenLayout.Perch + new Vector2(450, -150);
@@ -78,14 +80,14 @@ internal static class BirdVisualCases
         Check(gape > 0.8f && bird.Pose.Beak < 0.34f, "Jaws open on approach and grip at contact");
         Check(bird.BeakPosition.IsEqualApprox(bird.HeadWorld * RavenBirdArtHooks.BeakTip)
             && bird.CarryPosition.DistanceTo(RavenBirdMotion.OfferingCenter) < 6, "Pose, upper beak and carried offering agree");
-        Check(bird.BeakDirection.Dot((target - bird.NeckWorld).Normalized()) > .98f,
-            "Picking up the offering retains the actual pointer bearing");
+        Check(bird.BeakPosition.DistanceTo(bird.NaturalHeadWorld * RavenBirdArtHooks.BeakTip) < .1f,
+            "The upper bill aligns with the authored grip even when a pointer is overhead");
         RavenBirdCuesHooks.Apply(bird, RavenCue.Gone, timings);
         RavenBirdCuesHooks.Apply(bird, RavenCue.ReturnStart, timings);
         for (int i = 0; i < Math.Round(timings.DropAt * fps); i++) bird.Update(dt, target);
         Check(bird.Pose.Beak > 0.8f && bird.CarryPosition.Y > bird.BeakPosition.Y, "Returned relic releases below the open jaws");
-        Check(bird.BeakDirection.Dot((target - bird.NeckWorld).Normalized()) > .98f,
-            "Releasing the item keeps the head on the pointer");
+        Check(bird.BeakPosition.DistanceTo(bird.NaturalHeadWorld * RavenBirdArtHooks.BeakTip) < .1f,
+            "The bill returns to its authored release direction with a pointer overhead");
     }
 
     private static void TestInterruptedTurn(int fps)
@@ -190,7 +192,7 @@ internal static class BirdVisualCases
             last = idle.IdleAction;
         }
         Check(seen.SetEquals(Enum.GetValues<RavenIdleAction>().Where(a => a != RavenIdleAction.None)),
-            "Quiet playback exercises listening, foot changes, shoulder preening and perched wingbeats");
+            "Quiet playback exercises listening, foot changes, preening, perched wingbeats and the double hop");
         while (idle.IdleAction == RavenIdleAction.None) idle.Update(1.0 / 60);
         idle.Anticipate(0.5);
         Check(idle.IdleAction == RavenIdleAction.None && !idle.Turning, "Offer interrupts an idle gesture immediately");

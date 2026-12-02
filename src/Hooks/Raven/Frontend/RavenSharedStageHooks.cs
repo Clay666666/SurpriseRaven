@@ -13,7 +13,7 @@ internal sealed partial class RavenStageHooks
         _timeline = new RavenTimeline(RavenFrontendConfigHooks.Current.Timings, plan.Outcome == RavenOutcome.Swallow,
             plan.LightsAfter > plan.LightsBefore, plan.DisplayOutcome == RavenOutcome.Swap);
         _rewards.Clear();
-        _rewards.ShowStake(plan.Stake?.Icon, RavenRewardDeliveryHooks.OfferingCenter, 0);
+        ShowRoundStake(_timeline, plan.Stake?.Icon, RavenRewardDeliveryHooks.OfferingCenter, 0);
     }
 
     internal void StopSharedFlight()
@@ -22,6 +22,7 @@ internal sealed partial class RavenStageHooks
         _plan = null;
         WaitingForSharedDrop = false;
         _rewards.Clear();
+        _bird.Motion.SetOfferingGaze(false);
         _bird.ResetToPerch();
     }
 

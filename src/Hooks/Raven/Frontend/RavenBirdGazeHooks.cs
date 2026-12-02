@@ -19,8 +19,10 @@ internal static class RavenBirdGazeHooks
 internal sealed partial class RavenBirdMotion
 {
     private float _aimAngle, _aimWeight;
+    private float _travelAngle;
     private bool _hasPointer;
     private int _headSide = 1;
+    internal bool GazeLocked { get; private set; }
 
     internal Vector2 NeckWorld => Transform * (RavenBirdArtHooks.Neck + _pose.NeckOffset);
     private int BodySide => Facing < 0 ? -1 : 1;
@@ -53,10 +55,60 @@ internal sealed partial class RavenBirdMotion
     }
     internal Vector2 GrabTip => OfferingCenter - Vector2.Down * (19 * Depth);
 
-    private float WorldAngle => Mathf.LerpAngle(NaturalAngle, _aimAngle, _aimWeight);
-    internal Vector2 BeakDirection => Vector2.FromAngle(WorldAngle);
-    internal Transform2D HeadWorld => RavenBirdGazeHooks.PlaceHead(NeckWorld, WorldAngle,
-        _aimWeight > 0.5f ? _headSide : BodySide, Depth);
+    private float WorldAngle => GazeLocked ? OfferingAngle : Mathf.LerpAngle(NaturalAngle, _aimAngle, _aimWeight);
+    internal Vector2 BeakDirection => (BeakPosition - NeckWorld).Normalized();
+    internal Transform2D HeadWorld => RavenBirdGazeHooks.PlaceHead(NeckWorld, WorldAngle + IdleShakeAngle,
+        GazeLocked || _aimWeight > 0.5f ? _headSide : BodySide, Depth);
+
+    private float OfferingAngle
+    {
+        get
+        {
+            if (!Flying) return NaturalAngle;
+            if (_contactAt < 0) return _travelAngle;
+            // Turn from the flight tangent toward the authored grip/release,
+            // then lead the climb again after the bill has cleared the object.
+            float t = (float)(_flightTime - _contactAt);
+            float contact = Mathf.SmoothStep(-0.30f, -0.08f, t) * (1 - Mathf.SmoothStep(0.06f, 0.32f, t));
+            if (_landing)
+                contact = Math.Max(contact, 1 - Mathf.SmoothStep(0, 0.40f, _path!.Duration - (float)_flightTime));
+            return Mathf.LerpAngle(_travelAngle, NaturalAngle, contact);
+        }
+    }
+
+    private void UpdateFlightGaze(Vector2 velocity, float dt)
+    {
+        if (velocity.LengthSquared() > 144)
+            _travelAngle = Mathf.LerpAngle(_travelAngle, velocity.Angle(), 1 - Mathf.Exp(-dt / 0.085f));
+    }
+
+    internal void SetOfferingGaze(bool locked)
+    {
+        if (GazeLocked == locked) return;
+        float previous = WorldAngle;
+        GazeLocked = locked;
+        ForgetPointer();
+        _hasPointer = false;
+        if (locked)
+        {
+            if (IdleAction != RavenIdleAction.None) EndIdle();
+            _pose.HeadShake = 0;
+            _aimWeight = 0;
+            _headSide = BodySide;
+            PupilOffset = OfferingEyeOffset();
+        }
+        else
+        {
+            _aimAngle = previous;
+            _aimWeight = 1;
+        }
+    }
+
+    private Vector2 OfferingEyeOffset()
+    {
+        Vector2 ahead = NeckWorld + Vector2.FromAngle(OfferingAngle) * (150 * Depth);
+        return RavenBirdEyeHooks.Offset(HeadWorld, ahead);
+    }
 
     internal void Paint(RavenPen world)
     {
@@ -75,6 +127,13 @@ internal sealed partial class RavenBirdMotion
 
     private void UpdateGaze(float dt, Vector2? pointer)
     {
+        if (GazeLocked)
+        {
+            float x = Mathf.Cos(OfferingAngle);
+            if (Mathf.Abs(x) > RavenBirdGazeHooks.SideThreshold) _headSide = x > 0 ? -1 : 1;
+            PupilOffset = PupilOffset.Lerp(OfferingEyeOffset(), 1 - Mathf.Exp(-dt / 0.038f));
+            return;
+        }
         if (pointer is { } position && position.IsFinite())
         {
             if (!_hasPointer) _aimAngle = WorldAngle;
@@ -104,7 +163,8 @@ internal sealed partial class RavenBirdMotion
             Position += (naturalTip - BeakPosition) * grip;
         }
         Vector2? eyeTarget = pointer ?? (Flying && _contactAt >= 0 ? (_landing ? RavenLayout.Altar : OfferingCenter) : null);
-        var desired = RavenBirdEyeHooks.Offset(HeadWorld, eyeTarget);
+        var eyeSocket = HeadWorld.TranslatedLocal(Vector2.Right * RavenBirdEyeHooks.CheekShift(_pose.HeadShake));
+        var desired = RavenBirdEyeHooks.Offset(eyeSocket, eyeTarget);
         PupilOffset = PupilOffset.Lerp(desired, 1 - Mathf.Exp(-dt / 0.038f));
     }
 }

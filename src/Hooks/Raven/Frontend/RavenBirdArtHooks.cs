@@ -6,8 +6,10 @@ namespace SurpriseRaven.Hooks.Raven;
 internal struct RavenBirdPose
 {
     internal float Flight, Lift, Fold, Head, Beak, Blink, Ruffle, Tail, Legs, Crouch, FootLift, FarFootLift, TurnFront;
-    internal float PerchTurn, WingSpread, PerchWingLift;
+    internal float PerchTurn, WingSpread, PerchWingLift, WingDrive;
+    internal float WingFacing;
     internal Vector2 NeckOffset;
+    internal float HeadShake;
     internal Transform2D GripToBody;
 }
 
@@ -48,17 +50,6 @@ internal static class RavenBirdArtHooks
     ];
     private static readonly Vector2[] Mandible =
         [new(-69, -42), new(-82, -41), new(-95, -42), new(-101, -41), new(-93, -36), new(-84, -33), new(-72, -33), new(-68, -36)];
-    private static readonly Vector2[] Mantle =
-    [
-        .. RavenPen.Curve([new(-34, -16), new(-28, -29), new(-12, -37), new(8, -35), new(34, -24)], 5, false),
-        new(56, -12), new(43, -14), new(58, -3), new(42, -6), new(47, 0), new(31, -2),
-        new(31, 4), new(18, 2), new(15, 8), new(2, 6), new(-4, 11), new(-18, 8), new(-30, 1)
-    ];
-    private static readonly Vector2[][] Primaries =
-    [
-        Feather(new(-2, 1), new(67, 23), 7), Feather(new(2, -5), new(83, 19), 7),
-        Feather(new(6, -11), new(95, 13), 7), Feather(new(12, -17), new(103, 6), 6.5f)
-    ];
     internal static Transform2D HeadTransform(float rotation) =>
         new Transform2D(rotation, Neck) * new Transform2D(0, -Neck);
 
@@ -83,7 +74,9 @@ internal static class RavenBirdArtHooks
 
     internal static void PaintNearWing(RavenPen pen, in RavenBirdPose pose)
     {
-        if (pose.Flight >= 0.35f || pose.WingSpread > 0) RavenBirdWingArtHooks.Paint(pen, pose, far: false);
+        if (!RavenBirdWingRigHooks.OverHead(pose)) return;
+        if (pose.Flight < 0.35f) RavenBirdTurnArtHooks.PaintNearWing(pen, pose);
+        else RavenBirdWingArtHooks.Paint(pen, pose, far: false);
     }
 
     internal static void PaintTail(RavenPen pen)
@@ -92,25 +85,6 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(37, -6), new(64, -1), new(102, 10), new(88, 9), new(109, 16), new(73, 10)], Indigo);
         pen.Fill([new(40, 1), new(81, 13), new(101, 18), new(76, 14)], Plumage.Lerp(Sheen, 0.48f));
         pen.Stroke([new(56, 14), new(82, 20), new(93, 20.5f)], CandleRim.Darkened(0.38f), 1.3f);
-    }
-
-    internal static void PaintFoldedWing(RavenPen pen, bool far)
-    {
-        if (far)
-        {
-            foreach (var feather in Primaries) PaintFeather(pen, feather, Shadow, Plumage);
-            pen.Ramp(Mantle, Indigo.Darkened(0.33f), Shadow, new(-9, -34), new(6, 7));
-            pen.Stroke(Mantle, Ink, 2.4f, true);
-            return;
-        }
-        foreach (var feather in Primaries) PaintFeather(pen, feather, Plumage, Indigo);
-        pen.Ramp(Mantle, Indigo, Plumage, new Vector2(-9, -34), new Vector2(6, 7));
-        pen.Fill([new(-28, -20), new(-14, -33), new(3, -32), new(24, -24), new(12, -25),
-            new(34, -14), new(11, -20), new(16, -15), new(-3, -22), new(-15, -24)], Sheen);
-        pen.Fill([new(-21, -14), new(-7, -20), new(4, -15), new(19, -10), new(10, -10), new(21, -4),
-            new(5, -8), new(8, -4), new(-6, -10)], Indigo.Lerp(Sheen, 0.47f));
-        pen.Fill([new(-28, -9), new(-16, -4), new(-5, -1), new(-13, 0), new(-2, 5), new(-17, 2)], Indigo);
-        pen.Stroke(Mantle, Ink, 2.6f, true);
     }
 
     internal static void PaintHead(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset)
@@ -125,12 +99,14 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(-59, -29), new(-55, -26), new(-53, -19), new(-57, -21)], CandleRim);
         pen.Stroke(Head, Ink, 2.8f, true);
 
-        var jaw = pen.Around(new Vector2(-71, -40.4f), -0.42f * pose.Beak);
+        // A turn towards the camera shortens the bill in profile while its root stays on the cheek.
+        var muzzle = pen.With(MuzzleTransform(pose.HeadShake));
+        var jaw = muzzle.Around(new Vector2(-71, -40.4f), -0.42f * pose.Beak);
         jaw.Ink(Mandible, new Color(0.27f, 0.24f, 0.26f), 2.3f);
         jaw.Fill([new(-98, -40), new(-84, -37), new(-73, -37), new(-83, -35)], CandleRim);
-        pen.Ink(Bill, new Color(0.19f, 0.20f, 0.26f), 2.9f);
-        pen.Fill([new(-102, -44), new(-94, -50), new(-83, -53), new(-72, -53), new(-77, -49), new(-89, -49)], Sheen);
-        pen.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
+        muzzle.Ink(Bill, new Color(0.19f, 0.20f, 0.26f), 2.9f);
+        muzzle.Fill([new(-102, -44), new(-94, -50), new(-83, -53), new(-72, -53), new(-77, -49), new(-89, -49)], Sheen);
+        muzzle.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
         pen.Fill([new(-72, -55), new(-59, -59), new(-50, -55), new(-57, -50), new(-67, -48),
             new(-76, -45), new(-71, -50), new(-77, -49)], Shadow);
         // Short nasal bristles break the hard seam where the cheek overlaps the bill.
@@ -138,11 +114,20 @@ internal static class RavenBirdArtHooks
         pen.Stroke([new(-69, -52.3f), new(-73.4f, -51.5f), new(-78.5f, -49.4f)], bristle, 1.2f);
         pen.Stroke([new(-70, -49.6f), new(-74, -47.4f), new(-77, -46.1f)], bristle, 0.95f);
         // The orbital ridge and lower cheek catch different sides of the lamp light.
-        pen.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
-        pen.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
+        var cheek = pen.At(Vector2.Right * RavenBirdEyeHooks.CheekShift(pose.HeadShake));
+        cheek.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
+        cheek.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
             CandleRim.Darkened(0.22f), 1.1f);
         pen.Stroke([new(-54, -43.5f), new(-49, -46.1f), new(-45, -45.4f)], Indigo, 1.35f);
-        RavenBirdEyeHooks.Paint(pen, pose.Blink, pupilOffset);
+        RavenBirdEyeHooks.Paint(cheek, pose.Blink, pupilOffset);
+    }
+
+    internal static Transform2D MuzzleTransform(float shake)
+    {
+        if (shake == 0) return Transform2D.Identity;
+        var hinge = new Vector2(-69, -46);
+        var along = new Vector2(1 - 0.46f * Mathf.Abs(shake), 0.19f * shake);
+        return new Transform2D(along, Vector2.Down, hinge) * new Transform2D(0, -hinge);
     }
 
     private static readonly (Vector2 Tucked, Vector2 Standing)[] Toes =
@@ -165,18 +150,4 @@ internal static class RavenBirdArtHooks
         }
     }
 
-    // Primary feathers have a curved outer vane and a narrower inner vane separated by a tapered shaft.
-    internal static Vector2[] Feather(Vector2 root, Vector2 tip, float width)
-    {
-        var axis = tip - root;
-        var across = new Vector2(-axis.Y, axis.X).Normalized() * width;
-        return [root + across, root + axis * 0.46f + across * 1.22f, root + axis * 0.79f + across * 0.92f,
-            root + axis * 0.76f + across * 0.62f, tip, root + axis * 0.66f - across * 0.73f, root - across * 0.6f];
-    }
-
-    internal static void PaintFeather(RavenPen pen, Vector2[] feather, Color baseColor, Color litVane)
-    {
-        pen.Ink(feather, baseColor, 1.8f);
-        pen.Fill([feather[6].Lerp(feather[0], 0.28f), feather[5], feather[5].Lerp(feather[4], 0.8f)], litVane);
-    }
 }

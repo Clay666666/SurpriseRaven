@@ -6,6 +6,7 @@ internal static class BirdPerchCases
 {
     internal static void Run(int fps)
     {
+        BirdWingCases.Run(fps);
         var bird = new RavenBirdMotion(RavenLayout.Perch, 17);
         double dt = 1d / fps;
         foreach (int side in new[] { 1, -1 })

@@ -18,6 +18,8 @@ internal static class BirdContactCases
             double dt = 1d / fps;
             while (!timeline.Finished)
             {
+                if (timeline.Elapsed + dt + 1e-9 >= timings.OfferFly) timeline.StakeSettled();
+                bird.SetOfferingGaze(timeline.GazeLocked);
                 Vector2 previous = bird.Position;
                 bool airborne = bird.Flying && bird.Visible;
                 bird.Update(dt, pointer);
@@ -37,6 +39,7 @@ internal static class BirdContactCases
                         release = bird.CarryPosition;
                         Check(release.Value.IsEqualApprox(drawnTip + Vector2.Down * (19 * bird.Depth)),
                             "The released item hangs directly below the drawn tip of the upper bill");
+                        timeline.RewardProduced();
                     }
                 }
             }

@@ -58,7 +58,6 @@ internal static class RavenBirdTurnArtHooks
         var tail = view.Around(TailRoot, root, new Vector2(view.Cos, -0.23f * view.Sin),
             new Vector2(0.65f * view.Sin, 1));
         PaintTail(pen.With(tail).Around(TailRoot, pose.Tail));
-        if (pose.WingSpread > 0) RavenBirdWingArtHooks.Paint(pen, pose, far: true);
         PaintWing(pen, view, pose, near: false, shadow: true);
         RavenBirdGripArtHooks.Paint(pen, pose, near: false);
         RavenBirdGripArtHooks.Paint(pen, pose, near: true);
@@ -67,8 +66,11 @@ internal static class RavenBirdTurnArtHooks
         // wing before the depth ordering swaps, so the lit face stays continuous.
         float exposed = Mathf.SmoothStep(0.70f, 0.985f, view.Sin);
         if (exposed > 0.004f) PaintWing(pen.Faded(exposed), view, pose, near: false, shadow: false);
-        PaintWing(pen, view, pose, near: true, shadow: false);
+        if (!RavenBirdWingRigHooks.OverHead(pose)) PaintWing(pen, view, pose, near: true, shadow: false);
     }
+
+    internal static void PaintNearWing(RavenPen pen, in RavenBirdPose pose) =>
+        PaintWing(pen, View.At(pose.PerchTurn), pose, near: true, shadow: false);
 
     private static void Torso(RavenPen pen, View view)
     {
@@ -112,10 +114,10 @@ internal static class RavenBirdTurnArtHooks
         // When viewed side-on the far wing is tucked entirely behind the body.
         float offset = near ? 0 : -4 * Mathf.Abs(view.Cos);
         var shoulder = view.Point(WingRoot + new Vector2(near ? 0 : 9, offset), flank * 18);
-        float tuck = 1 - 0.83f * pose.WingSpread;
-        var along = new Vector2(view.Cos + flank * 0.19f * view.Sin, 0.37f * view.Sin) * tuck;
+        var along = new Vector2(view.Cos + flank * 0.19f * view.Sin, 0.37f * view.Sin);
         var thickness = new Vector2(-flank * 0.84f * view.Sin, 1 - 0.23f * view.Sin);
         var wing = pen.With(view.Around(WingRoot, shoulder, along, thickness));
-        PaintFoldedWing(wing.Around(WingRoot, -0.12f * pose.Ruffle), far: shadow);
+        var bones = new RavenBirdWingRigHooks(pose, far: !near, WingRoot);
+        RavenBirdWingArtHooks.Paint(wing.Around(WingRoot, -0.12f * pose.Ruffle), bones, shadow);
     }
 }

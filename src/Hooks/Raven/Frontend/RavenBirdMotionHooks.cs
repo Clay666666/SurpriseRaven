@@ -43,7 +43,7 @@ internal sealed partial class RavenBirdMotion
     {
         // Already arriving at the perch: let the landing settle instead of snapping.
         if (Visible && _path is not null && _landing) return;
-        if (Visible && _path is null && FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4) return;
+        if (Visible && _path is null && (HopHeight > 0 || FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4)) return;
         ResetToPerch();
     }
 
@@ -66,10 +66,13 @@ internal sealed partial class RavenBirdMotion
         PupilOffset = Vector2.Zero;
         _pose = default;
         ResetAttention();
+        ClearHop();
     }
     internal void Fly(IReadOnlyList<RavenRoutePoint> route, double duration, int anchorIndex = -1, float anchorAt = 0)
     {
+        _travelAngle = WorldAngle;
         ResetAttention();
+        ClearHop();
         _contactAt = anchorIndex < 0 ? -1 : duration * anchorAt;
         _landing = route[^1].At.DistanceTo(PerchPoint) < 1;
         _flightTime = 0;
@@ -97,7 +100,9 @@ internal sealed partial class RavenBirdMotion
         {
             // Arriving out of the sky: start at the route's first point, already in flight.
             (Position, Depth, Alpha, var velocity) = _path.Sample(0);
+            _travelAngle = velocity.Angle();
             Facing = velocity.X > 0 ? -1 : 1;
+            _pose.WingFacing = Facing;
             _pitch = Pitch(velocity, 0);
             Rotation = _pitch * Facing;
             _pose.Flight = 1;
@@ -107,9 +112,7 @@ internal sealed partial class RavenBirdMotion
         Visible = true;
     }
 
-    internal void Away() { _path = null; Visible = false; _bob = 0; ResetAttention(); }
-    internal void Caw() => _caw = 0.45;
-    internal void Anticipate(double duration) { ResetAttention(); _crouch = Math.Max(0.1, duration); }
+    internal void Away() { _path = null; Visible = false; _bob = 0; ResetAttention(); ClearHop(); }
 
     internal void Update(double delta, Vector2? pointer = null)
     {
@@ -123,7 +126,7 @@ internal sealed partial class RavenBirdMotion
         }
         if (!Visible) return;
         if (_path is not null) UpdateFlight(dt);
-        else UpdatePerched(dt, pointer);
+        else UpdatePerched(dt, GazeLocked ? null : pointer);
         UpdateGaze(dt, pointer);
     }
 
@@ -133,6 +136,7 @@ internal sealed partial class RavenBirdMotion
         float tau = (float)Math.Min(1, _flightTime / _path!.Duration);
         var (at, depth, alpha, velocity) = _path.Sample(tau);
         float speed = velocity.Length();
+        UpdateFlightGaze(velocity, dt);
         _accel = Lag(_accel, (speed - _speed) / Math.Max(dt, 1e-3f), dt, 0.15f);
         _speed = speed;
         float climb = speed > 1 ? Mathf.Clamp(-velocity.Y / speed, -1, 1) : 0;
@@ -147,13 +151,15 @@ internal sealed partial class RavenBirdMotion
         _amp = Lag(_amp, amp, dt, 0.12f);
         _mid = Lag(_mid, mid, dt, 0.12f);
         _phase = (_phase + Mathf.Tau * _hz * dt) % Mathf.Tau;
-        float stroke = Stroke((float)_phase);
+        float stroke = RavenBirdWingRigHooks.FlightStroke((float)_phase);
         _pose.Flight = Lag(_pose.Flight, 1, dt, 0.05f);
         _pose.Lift = Mathf.Clamp(_mid + _amp * Mathf.Cos(stroke), -1, 1);
+        _pose.WingDrive = _amp * Mathf.Sin(stroke);
         _pose.Fold = Mathf.Clamp(0.05f + 0.42f * _amp * (0.5f - 0.5f * Mathf.Sin(stroke)), 0, 1);
         _pose.Legs = Lag(_pose.Legs, flare, dt, 0.1f);
         _pose.Crouch = Lag(_pose.Crouch, 0, dt, 0.08f);
         if (Mathf.Abs(velocity.X) > 30) Facing = Mathf.MoveToward(Facing, velocity.X < 0 ? 1 : -1, dt * TurnRate);
+        _pose.WingFacing = Facing;
         _pitch = Lag(_pitch, Pitch(velocity, flare), dt, 0.12f);
         // The torso levels before its feet meet the finial. Starting the next
         // frame with a new angular velocity would jerk the body around its feet.
@@ -181,13 +187,6 @@ internal sealed partial class RavenBirdMotion
     {
         float noseUp = Mathf.Atan2(-velocity.Y, Mathf.Max(Mathf.Abs(velocity.X), 1));
         return Mathf.Clamp(noseUp * 0.5f, -0.5f, 0.42f) * Mathf.SmoothStep(0, 220, velocity.Length()) + 0.28f * flare;
-    }
-
-    // Downstroke takes 55 percent of the cycle; cos(stroke) runs from +1 (wings up) to -1 (wings down).
-    internal static float Stroke(float phase)
-    {
-        const float down = Mathf.Tau * 0.55f;
-        return phase < down ? Mathf.Pi * phase / down : Mathf.Pi + Mathf.Pi * (phase - down) / (Mathf.Tau - down);
     }
 
     private static float Lag(float value, float target, float dt, float tau) => value + (target - value) * (1 - Mathf.Exp(-dt / tau));
