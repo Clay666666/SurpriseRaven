@@ -116,7 +116,8 @@ internal static class BirdMarchCases
         }
     }
 
-    internal readonly record struct PaintedFoot(Vector2 Hip, Vector2 Hock, Vector2 Ankle, Vector2 Pad, Vector2 Toe, Vector2 Nail)
+    internal readonly record struct PaintedFoot(Vector2 Hip, Vector2 Hock, Vector2 Ankle, Vector2 Pad, Vector2 Toe, Vector2 Nail,
+        BirdFootMesh.FootSurface Surface)
     {
         internal void CheckFlex(int fps)
         {
@@ -129,14 +130,7 @@ internal static class BirdMarchCases
 
     internal static PaintedFoot ReadFoot(RavenBirdMotion bird, bool near)
     {
-        var ink = new Strokes();
-        RavenBirdGripArtHooks.Paint(new RavenPen(ink).With(bird.Transform), bird.Pose, near);
-        var leg = ink.Lines.First(p => p.Length == 4);
-        var toe = ink.Lines.First(p => p.Length == 3);
-        var nail = ink.Lines.First(p => p.Length == 2);
-        if (toe[0].DistanceTo(leg[2]) > .002f || nail[0].DistanceTo(toe[^1]) > .002f)
-            throw new InvalidOperationException("The painted sole and claw must connect to the actual ankle");
-        return new(leg[0], leg[1], leg[2], leg[3], toe[^1], nail[^1]);
+        return BirdFootMesh.OnPerch(bird, near).Read();
     }
 
     private static void CheckPeak(List<PaintedFoot> step, int fps, bool reduced)
@@ -144,7 +138,7 @@ internal static class BirdMarchCases
         // Locate the hold from the tip as actually painted in world coordinates.
         var peak = step.MinBy(p => p.Toe.Y);
         bool AtPeak(PaintedFoot p) => p.Toe.DistanceTo(peak.Toe) < .003f && p.Pad.DistanceTo(peak.Pad) < .003f
-            && p.Ankle.DistanceTo(peak.Ankle) < .003f && p.Nail.DistanceTo(peak.Nail) < .003f;
+            && p.Ankle.DistanceTo(peak.Ankle) < .003f && p.Surface.Coincides(peak.Surface, .003f);
         int first = step.FindIndex(AtPeak), last = step.FindLastIndex(AtPeak);
         Check(first > 0 && last < step.Count - 1 && step.GetRange(first, last - first + 1).All(AtPeak)
             && Math.Abs((last - first + 1d) / fps - .12) <= 1d / fps + .004,
@@ -202,7 +196,6 @@ internal static class BirdMarchCases
 
     private sealed class Strokes : IRavenPainter
     {
-        internal List<Vector2[]> Lines { get; } = [];
         internal List<Vector2> Eyes { get; } = [];
         public void Fill(Vector2[] points, Color color)
         {
@@ -210,6 +203,6 @@ internal static class BirdMarchCases
                 Eyes.Add(points.Aggregate(Vector2.Zero, (sum,p) => sum + p) / points.Length);
         }
         public void Shade(Vector2[] points, Color[] colors) { }
-        public void Stroke(Vector2[] points, Color color, float width, bool closed) => Lines.Add(points);
+        public void Stroke(Vector2[] points, Color color, float width, bool closed) { }
     }
 }

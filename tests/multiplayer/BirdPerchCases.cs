@@ -8,6 +8,7 @@ internal static class BirdPerchCases
     {
         BirdWingCases.Run(fps);
         BirdMarchCases.Run(fps);
+        BirdPaddedFootCases.Run(fps);
         BirdMirroredIdleCases.Run(fps);
         var bird = new RavenBirdMotion(RavenLayout.Perch, 17);
         double dt = 1d / fps;

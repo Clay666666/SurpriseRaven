@@ -2,8 +2,7 @@ using Godot;
 
 namespace SurpriseRaven.Hooks.Raven;
 
-// Engine-free raven motion shared by the stage and the offline preview. Wingbeats accumulate phase,
-// so frequency and amplitude changes never jump; body pitch, bob and facing follow the flight path.
+// The stage and offline preview share the flight paths, wingbeat phase and perch gestures.
 internal sealed partial class RavenBirdMotion
 {
     internal const float CruiseHz = 3.6f, TakeoffHz = 4.0f, FlareHz = 2.4f, TurnRate = 9f;
@@ -78,6 +77,7 @@ internal sealed partial class RavenBirdMotion
     {
         _travelAngle = WorldAngle;
         ResetAttention();
+        if (ReducedMotion) _perchFacing = Facing < 0 ? -1 : 1;
         ClearPerchGestures();
         _contactAt = anchorIndex < 0 ? -1 : duration * anchorAt;
         _landing = route[^1].At.DistanceTo(PerchPoint) < 1;

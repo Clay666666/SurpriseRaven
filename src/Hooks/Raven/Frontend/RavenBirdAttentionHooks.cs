@@ -166,7 +166,7 @@ internal sealed partial class RavenBirdMotion
         Vector2 feet = PerchPoint + RavenBirdArtHooks.Feet + new Vector2(_pose.March.Offset, -HopHeight);
         Position = feet - Transform.BasisXform(RavenBirdArtHooks.Feet);
         // Body pitch and compression take place above a stationary lamp cap.
-        float side = _pose.March.Active ? _pose.March.Axis : Turning ? _turnFrom : Mathf.Sign(Facing);
+        float side = _pose.March.Active ? _pose.March.Axis : Turning ? _turnFrom : MathF.CopySign(1, Facing);
         var grip = new Transform2D(0, new Vector2(side, 1), 0, feet);
         _pose.GripToBody = Transform.AffineInverse() * grip;
         _pose.NeckOffset = _idleNeckReach + RavenBirdTurnArtHooks.NeckAt(_pose.PerchTurn) - RavenBirdArtHooks.Neck;

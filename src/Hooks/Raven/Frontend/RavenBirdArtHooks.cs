@@ -20,7 +20,7 @@ internal static class RavenBirdArtHooks
     internal static readonly Vector2 BeakTip = new(-106, -40), Feet = new(-8, 46);
     internal static readonly Color Plumage = new(0.105f, 0.112f, 0.185f), Shadow = new(0.055f, 0.051f, 0.09f);
     internal static readonly Color Indigo = new(0.215f, 0.244f, 0.365f), Sheen = new(0.37f, 0.47f, 0.57f);
-    private static readonly Color CandleRim = new(0.57f, 0.37f, 0.26f), Foot = new(0.33f, 0.29f, 0.32f);
+    private static readonly Color CandleRim = new(0.57f, 0.37f, 0.26f);
     internal static readonly Vector2 Neck = new(-34, -30);
     internal static readonly Vector2 BeakAxis = (BeakTip - Neck).Normalized();
     private static readonly Vector2 TailRoot = new(38, 2);
@@ -64,14 +64,16 @@ internal static class RavenBirdArtHooks
         }
         if (pose.TurnFront > 0.02f) RavenBirdTurnArtHooks.PaintFlightBreast(pen, pose.TurnFront);
         RavenBirdWingArtHooks.Paint(pen, pose, far: true);
-        Legs(pen.With(new Transform2D(0, new Vector2(9, -1))), pose, Foot.Darkened(0.4f), pose.FarFootLift);
+        RavenBirdGripArtHooks.Flying(pose, near: false).Paint(pen);
+        var foot = RavenBirdGripArtHooks.Flying(pose, near: true);
+        foot.PaintShank(pen);
         PaintTail(pen.Around(TailRoot, pose.Tail));
         pen.Ramp(Torso, Indigo, Shadow, new Vector2(-5, -32), new Vector2(-18, 26));
         pen.Fill([new(-45, -11), new(-32, 1), new(-36, -8), new(-19, 5), new(-9, 8), new(-17, 11),
             new(4, 16), new(-4, 19), new(15, 19), new(-10, 24), new(-31, 18), new(-41, 8)], Plumage);
         pen.Fill([new(-43, 3), new(-34, 15), new(-22, 20), new(-28, 19), new(-16, 24), new(-33, 19)], CandleRim);
         pen.Stroke(Torso, Ink, 3, true);
-        Legs(pen, pose, Foot, pose.FootLift);
+        foot.PaintPalm(pen);
     }
 
     internal static void PaintNearWing(RavenPen pen, in RavenBirdPose pose)
@@ -132,26 +134,6 @@ internal static class RavenBirdArtHooks
         pen.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
             CandleRim.Darkened(0.22f), 1.1f);
         pen.Stroke([new(-54, -43.5f), new(-49, -46.1f), new(-45, -45.4f)], Indigo, 1.35f);
-    }
-
-    private static readonly (Vector2 Tucked, Vector2 Standing)[] Toes =
-        [(new(29, 26), new(-25, 44.5f)), (new(31, 23), new(-19, 46.5f)), (new(28, 20), new(-11, 46)), (new(20, 19), new(5, 44.5f))];
-
-    private static void Legs(RavenPen pen, in RavenBirdPose pose, Color color, float footLift)
-    {
-        float stand = pose.Flight < 0.35f ? 1 : pose.Legs;
-        Vector2 hip = new Vector2(4, 20).Lerp(new(-4, 20), stand), ankle = new Vector2(24, 22).Lerp(new(-7, 41), stand);
-        var step = new Vector2(3 * footLift, -7 * footLift);
-        ankle += step * 0.72f;
-        pen.Stroke([hip, ankle], Ink, 4.8f);
-        pen.Stroke([hip + new Vector2(-0.7f, 0), ankle], color, 2.9f);
-        foreach (var (tucked, standing) in Toes)
-        {
-            var tip = tucked.Lerp(standing, stand) + step;
-            var knuckle = ankle.Lerp(tip, 0.55f) + new Vector2(0, stand * 1.6f);
-            pen.Stroke([ankle, knuckle, tip], Ink, 3.3f);
-            pen.Stroke([ankle, knuckle, tip], color, 2);
-        }
     }
 
 }

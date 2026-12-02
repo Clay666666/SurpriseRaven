@@ -46,8 +46,8 @@ internal sealed class BirdLegRigCases(int fps)
                 if ((last.Hip + hop).DistanceTo(leg.Hip) > 300f / fps || (last.Hock + hop).DistanceTo(leg.Hock) > 500f / fps
                     || (last.Ankle + hop).DistanceTo(leg.Ankle) > 550f / fps)
                     throw new InvalidOperationException($"Leg popped: {bird.IdleAction}, {turn:F3}, {near} at {fps} fps — {last.Hip.DistanceTo(leg.Hip):F2}, {last.Hock.DistanceTo(leg.Hock):F2}, {last.Ankle.DistanceTo(leg.Ankle):F2}");
-                if (planted && _planted[id] && last.Pad.DistanceTo(leg.Pad) > .03f)
-                    throw new InvalidOperationException($"Planted foot slid: {bird.IdleAction}, {turn:F3}, {near}, {last.Pad.DistanceTo(leg.Pad):F3}");
+                if (planted && _planted[id] && !last.Surface.Coincides(leg.Surface, .035f))
+                    throw new InvalidOperationException($"Planted claw moved: {bird.IdleAction}, turn {turn:F3}, {near}, toe {last.Toe.DistanceTo(leg.Toe):F3}, nail {last.Nail.DistanceTo(leg.Nail):F3}");
             }
             _previous[id] = leg;
             _planted[id] = planted;
