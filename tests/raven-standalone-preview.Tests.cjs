@@ -7,7 +7,7 @@ assert.equal(process.argv.length, 3, "Pass the path of the exported preview HTML
 const page = fs.readFileSync(process.argv[2], "utf8");
 const poster = page.match(/<div id="firstFrame">([\s\S]*?)<\/div>/)?.[1];
 assert.ok(poster && page.indexOf(poster) < page.indexOf('<script'), "The stage must be visible before any script runs");
-for (const layer of ["ground", "ground-light", "stairs", "lamp", "altar", "candles", "flames", "bird"])
+for (const layer of ["starfield", "ground", "ground-light", "stairs", "lamp", "altar", "candles", "flames", "bird"])
     assert.ok(poster.includes('data-raven-layer="' + layer + '"'), "Missing static stage layer: " + layer);
 assert.equal((poster.match(/data-lit="true"/g) ?? []).length, 7);
 assert.ok(poster.includes('href="data:image/webp;base64,'), "The static background must also be embedded");
@@ -23,9 +23,11 @@ function poses(encoded) {
 }
 const beta = poses(pack.beta);
 assert.deepEqual(beta.ground, [0,720,1920,360], "The ground covers the full bottom third");
-for (const key of ["ground","stairs"]) {
+assert.deepEqual(beta.starfield, [0,0,1920,720], "The starfield meets the floor at the horizon");
+for (const key of ["starfield","ground","stairs"]) {
     const tag = poster.match(new RegExp('<image [^>]*data-raven-layer="' + key + '"[^>]*>'))?.[0] ?? "";
     assert.ok(tag.includes('href="' + pack[key] + '"'), "Poster and canvas use the same " + key + " image");
+    if (key === "starfield") assert.ok(tag.includes('preserveAspectRatio="xMidYMax slice"'), "The sky covers its band from the bottom centre");
     const bounds = ["x","y","width","height"].map(attr => Number(tag.match(new RegExp(' ' + attr + '="([^"]+)"'))?.[1]));
     assert.deepEqual(bounds, beta[key], "Poster and canvas share " + key + " placement");
 }
@@ -35,7 +37,7 @@ const point = (m,p) => [m[0]*p[0]+m[2]*p[1]+m[4], m[1]*p[0]+m[3]*p[1]+m[5]];
 const ids = list => Array.isArray(list) && list.every(id=>Number.isInteger(id) && id>=0 && id<beta.shapes.length);
 const validMatrix = m => m.length===6 && m.every(Number.isFinite);
 assert.ok(rig.limits.length && rig.follow>0 && rig.returnTime>0 && rig.centerRadius>0);
-for (const clip of ["idle","turn","turnReplay","flap","round","bonus","swallow","reduced"]) {
+for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swallow","reduced"]) {
     assert.ok(beta[clip].length>1, "Missing sampled sequence: "+clip);
     for (const sample of beta[clip]) {
         const frame = sample.bird ?? sample;
@@ -44,9 +46,10 @@ for (const clip of ["idle","turn","turnReplay","flap","round","bonus","swallow",
         const [a,b,c,d] = frame.headMatrix;
         assert.ok(Math.abs(a*c+b*d)<1e-5 && Math.abs(Math.hypot(a,b)-Math.hypot(c,d))<1e-5,
             "The head must remain rigid through body turns and flight");
-        if (["idle","turn","turnReplay","flap"].includes(clip)) {
+        if (["idle","turn","turnReplay","flap","hop"].includes(clip)) {
             const foot = point(frame.matrix,rig.localFoot);
-            assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]-rig.foot[1])<.001,"Perched feet drifted from the finial");
+            assert.ok(frame.hopHeight === 0 || frame.action === "DoubleHopShake");
+            assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]+frame.hopHeight-rig.foot[1])<.001,"Feet drifted off the recorded jump arc");
             assert.ok(frame.head.length && frame.pupil.length && frame.body.length,"Incomplete perched silhouette");
         }
         if ((clip === "round" || clip === "bonus") && frame.grip > 0) {
@@ -56,13 +59,32 @@ for (const clip of ["idle","turn","turnReplay","flap","round","bonus","swallow",
         }
     }
 }
-assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["Listen","None","Preen","ShiftFoot","WingFlap"]);
+assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["DoubleHopShake","Listen","None","Preen","ShiftFoot","WingFlap"]);
 assert.ok(beta.flap[0].action === "None" && beta.flap.at(-1).action === "None" &&
     beta.flap.some(frame=>frame.action === "WingFlap" && frame.wing.length), "Missing grounded wing opening and recovery");
-for (const name of ["turnReplay","flap","round","bonus"])
+let hops = 0, contacts = 0, airborne = false;
+for (const f of beta.hop) {
+    if (f.hopHeight > 0 && !airborne) hops++;
+    if (f.hopHeight === 0 && airborne) contacts++;
+    airborne = f.hopHeight > 0;
+    if (f.shakeAngle !== 0) assert.ok(contacts === 2 && !airborne);
+}
+assert.equal(hops,2); assert.equal(contacts,2);
+assert.ok(beta.hop.some(f=>f.shakeAngle<-.04) && beta.hop.some(f=>f.shakeAngle>.04));
+for (const name of ["turnReplay","flap","hop","round","bonus"])
     assert.ok(page.includes('<option value="'+name+'">'), "Missing selectable playback: "+name);
-assert.ok(beta.round.some(f=>f.items.some(i=>i.held)) && beta.bonus.some(f=>f.items.filter(i=>i.fallWeight).length===4),
-    "Playback must retain the carry point and release paths");
+for (const [mode,count] of [["round",1],["bonus",4],["reduced",4]]) {
+    const clip = beta[mode], firstLock = clip.findIndex(f=>f.bird.gazeLocked);
+    const release = clip.findIndex(f=>f.cue==="Drop" && f.items.length === count);
+    const settledFrame = mode === "reduced" ? 0 : Math.ceil(beta.offerFly * beta.fps - 1e-7);
+    assert.equal(firstLock,settledFrame,"Lock on the first sampled frame showing a settled offering: "+mode);
+    assert.ok(firstLock < release);
+    assert.ok(clip.slice(firstLock,release+1).every(f=>f.bird.gazeLocked), "Gaze until the reward is produced: "+mode);
+    assert.ok(clip.slice(release+1).every(f=>!f.bird.gazeLocked), "Pointer available after release: "+mode);
+}
+assert.ok(beta.round.some(f=>f.items.some(i=>i.held)), "The raven carries the actual sampled relic");
+assert.ok(beta.swallow.some(f=>f.bird.gazeLocked && f.cue==="Extinguish") &&
+    !beta.swallow.at(-1).bird.gazeLocked, "Swallow ends the lock at the end of its round");
 if (pack.before !== null) assert.ok(poses(pack.before).still.length);
 
 function embeddedImage(name, type) {
@@ -75,7 +97,9 @@ for (const name of ["flame", "smoke"]) {
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.toString("ascii", png.length - 8, png.length - 4), "IEND");
 }
-for (const name of ["sky", "ground", "stairs"]) {
+const skies = pack.before === null ? ["starfield"] : ["starfield", "sky"];
+if (pack.before !== null) assert.notEqual(pack.sky, pack.starfield, "The 0.4.9 comparison retains its original sky");
+for (const name of [...skies, "ground", "stairs"]) {
     const webp = embeddedImage(name, "webp");
     assert.equal(webp.toString("ascii", 8, 12), "WEBP");
     assert.equal(webp.readUInt32LE(4) + 8, webp.length);

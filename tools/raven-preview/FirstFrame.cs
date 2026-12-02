@@ -22,8 +22,8 @@ internal sealed class FirstFrame(Drawing drawing)
             new XAttribute("width", 1920), new XAttribute("height", 1080), new XAttribute("role", "img"),
             new XAttribute("aria-label", "渡鸦栖在灯顶，三支进度烛点亮，灯下石地刻着献祭环。"),
             new XAttribute("data-raven-layer", "stage"), poster._defs);
-        root.Add(poster.Backdrop(), Stone("ground", RavenLayout.Ground(RavenStyleHooks.Design), "__RAVEN_GROUND__"),
-            poster.Layer("ground-light", groundLights.SelectMany(layer => layer).ToArray()), Stone("stairs", RavenLayout.Stairs, "__RAVEN_STAIRS__"),
+        root.Add(poster.Backdrop(), ImageLayer("ground", RavenLayout.Ground(RavenStyleHooks.Design), "__RAVEN_GROUND__"),
+            poster.Layer("ground-light", groundLights.SelectMany(layer => layer).ToArray()), ImageLayer("stairs", RavenLayout.Stairs, "__RAVEN_STAIRS__"),
             poster.Layer("lamp", lamp), poster.Layer("altar", altar));
         var candleLayer = Group("candles");
         var flameLayer = Group("flames");
@@ -54,8 +54,8 @@ internal sealed class FirstFrame(Drawing drawing)
     }
 
     private static XElement Group(string layer) => new(Svg + "g", new XAttribute("data-raven-layer", layer));
-    private static XElement Stone(string layer, Godot.Rect2 bounds, string image) => new(Svg + "image",
-        new XAttribute("data-raven-layer", layer), new XAttribute("href", image), new XAttribute("preserveAspectRatio", "none"),
+    private static XElement ImageLayer(string layer, Godot.Rect2 bounds, string image, string aspect = "none") => new(Svg + "image",
+        new XAttribute("data-raven-layer", layer), new XAttribute("href", image), new XAttribute("preserveAspectRatio", aspect),
         new XAttribute("x", Number(bounds.Position.X)), new XAttribute("y", Number(bounds.Position.Y)),
         new XAttribute("width", Number(bounds.Size.X)), new XAttribute("height", Number(bounds.Size.Y)));
     private static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -109,20 +109,14 @@ internal sealed class FirstFrame(Drawing drawing)
 
     private XElement Backdrop()
     {
-        var vignette = new XElement(Svg + "radialGradient", new XAttribute("id", Prefix + "vignette"),
-            new XAttribute("gradientUnits", "userSpaceOnUse"), new XAttribute("cx", 960), new XAttribute("cy", 480),
-            new XAttribute("r", 1120), Stop("0.1875", "#12102336"), Stop("1", "#080919eb"));
         var halo = new XElement(Svg + "radialGradient", new XAttribute("id", Prefix + "halo"),
             Stop("0", "#ffa04de6"), Stop("0.35", "#ffa04d4d"), Stop("1", "#ffa04d00"));
         var fire = new XElement(Svg + "linearGradient", new XAttribute("id", Prefix + "fire"),
             new XAttribute("x2", "0%"), new XAttribute("y2", "100%"),
             Stop("0", "#fb9651"), Stop(".53", "#fff2bf"), Stop(".8", "#ffdd7e"), Stop("1", "#7978d8"));
-        _defs.Add(vignette, halo, fire);
+        _defs.Add(halo, fire);
         var group = Group("backdrop");
-        group.Add(Rect("#090a12"), new XElement(Svg + "svg",
-            new XAttribute("viewBox", "1024 380 2048 1152"), new XAttribute("width", 1920), new XAttribute("height", 1080),
-            new XElement(Svg + "image", new XAttribute("href", "__RAVEN_SKY__"), new XAttribute("width", 4096),
-                new XAttribute("height", 2048), new XAttribute("opacity", ".68"))), Rect(Ref("vignette")));
+        group.Add(Rect("#090a12"), ImageLayer("starfield", RavenLayout.Sky(RavenStyleHooks.Design), "__RAVEN_STARFIELD__", "xMidYMax slice"));
         return group;
     }
 

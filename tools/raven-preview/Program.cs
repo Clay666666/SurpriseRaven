@@ -47,15 +47,18 @@ var rig = new {
 };
 var turn = scene.Turn();
 var turnReplay = scene.TurnReplay();
-var flap = Clips.WingFlap(idle);
+var flap = Clips.Gesture(idle, RavenIdleAction.WingFlap);
+var hop = Clips.Gesture(idle, RavenIdleAction.DoubleHopShake);
 var round = scene.Round(false, false);
 var bonus = scene.Round(true, false);
 var swallow = scene.Round(false, true);
 var reduced = scene.Round(true, false, reduced: true);
 static float[] Bounds(Rect2 r) => [r.Position.X, r.Position.Y, r.Size.X, r.Size.Y];
-object data = new { lamp, candles, altars, groundLights, ground = Bounds(RavenLayout.Ground(RavenStyleHooks.Design)), stairs = Bounds(RavenLayout.Stairs), altar = Drawing.Point(RavenLayout.Altar),
+object data = new { lamp, candles, altars, groundLights, starfield = Bounds(RavenLayout.Sky(RavenStyleHooks.Design)),
+    ground = Bounds(RavenLayout.Ground(RavenStyleHooks.Design)), stairs = Bounds(RavenLayout.Stairs), altar = Drawing.Point(RavenLayout.Altar),
     radius = Drawing.Point(RavenSacrificeArtHooks.Radius), perch = Drawing.Point(RavenLayout.Perch),
-    idle, rig, turn, turnReplay, flap, round, bonus, swallow, reduced, fps = Clips.Fps, shapes = draw.Shapes };
+    idle, rig, turn, turnReplay, flap, hop, round, bonus, swallow, reduced, offerFly = timings.OfferFly,
+    fps = Clips.Fps, shapes = draw.Shapes };
 const string variable = "beta";
 #endif
 using var buffer = new MemoryStream();

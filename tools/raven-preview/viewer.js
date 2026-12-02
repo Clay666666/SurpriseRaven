@@ -16,17 +16,19 @@
     await image.decode();
     return image;
   }
-  const [beta, before, flame, sky, ground, stairs] = await Promise.all([unpack(assets.beta), unpack(assets.before),
-    prepareRavenFlames(assets), loadImage(assets.sky), loadImage(assets.ground), loadImage(assets.stairs)]);
+  const [beta, before, flame, starfield, oldSky, ground, stairs] = await Promise.all([unpack(assets.beta), unpack(assets.before),
+    prepareRavenFlames(assets), loadImage(assets.starfield), assets.before ? loadImage(assets.sky) : null,
+    loadImage(assets.ground), loadImage(assets.stairs)]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
   let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0;
   let turnTime = -1, idleTime = 0, clock = 0, lastWatch = null;
-  let heading = 0, aimWeight = 0, hadPointer = false, headSide = 1, eyeShift = null, releaseShift = null, wasCarrying = false;
+  let heading = 0, aimWeight = 0, hadPointer = false, headSide = 1, eyeShift = null;
+  let idleResetAt = -1, offeredLanding = null, previousLock = false;
   const rig = beta.rig;
   const size = [1920, 1080], itemOrigin = [590, 142];
   const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
-  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', WingFlap:'原地扑翅', None:'栖止' };
+  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', WingFlap:'原地扑翅', DoubleHopShake:'双跳摇头', None:'栖止' };
   const cues = { Offer:'投入', Takeoff:'起飞', Grab:'叼取', Gone:'离场', Ignite:'点烛',
     ReturnStart:'归还', Drop:'松喙', Reveal:'揭晓', Landed:'落定', Finish:'回合结束',
     SwallowVoice:'吞噬', Extinguish:'熄灯', SwapSound:'平换' };
@@ -68,11 +70,16 @@
     buffer.key = key;
     const c = buffer.ctx;
     c.fillStyle = '#090a12'; c.fillRect(0,0,...size);
-    c.globalAlpha = .68; c.drawImage(sky,1024,380,2048,1152,0,0,...size); c.globalAlpha = 1;
-    const vignette = c.createRadialGradient(960,480,210,960,480,1120);
-    vignette.addColorStop(0,'#12102336'); vignette.addColorStop(1,'#080919eb');
-    c.fillStyle = vignette; c.fillRect(0,0,...size);
-    if (!old) {
+    if (old) {
+      c.globalAlpha = .68; c.drawImage(oldSky,1024,380,2048,1152,0,0,...size); c.globalAlpha = 1;
+      const vignette = c.createRadialGradient(960,480,210,960,480,1120);
+      vignette.addColorStop(0,'#12102336'); vignette.addColorStop(1,'#080919eb');
+      c.fillStyle = vignette; c.fillRect(0,0,...size);
+    } else {
+      const [, , width, height] = model.starfield;
+      const scale = Math.max(width/starfield.width, height/starfield.height);
+      const sw = width/scale, sh = height/scale;
+      c.drawImage(starfield,(starfield.width-sw)/2,starfield.height-sh,sw,sh,...model.starfield);
       c.drawImage(ground, ...model.ground);
       model.groundLights.forEach((layer,i) => {
         c.globalAlpha = Math.round(values[6+i][0]*3)/3;
@@ -97,15 +104,18 @@
     const baseAngle = Math.atan2(baseTip[1]-neck[1],baseTip[0]-neck[0]);
     const depth = Math.hypot(natural.c,natural.d);
     let head = natural, gaze = frame.eyeOffset;
-    if (!frame.head.length) {
+    if (previousLock && !frame.gazeLocked && frame.head.length) aimWeight = 1;
+    previousLock = frame.gazeLocked;
+    const follow = frame.head.length && !frame.gazeLocked && (pointer || aimWeight || eyeShift);
+    if (!frame.head.length || frame.gazeLocked) {
+      heading = baseAngle;
+      headSide = Math.sign(natural.a*natural.d-natural.b*natural.c);
       aimWeight = 0; hadPointer = false; eyeShift = null;
-    } else if (pointer || aimWeight || eyeShift) {
+    } else if (follow) {
       const baseSide = Math.sign(natural.a*natural.d-natural.b*natural.c);
       if (pointer) {
         if (!hadPointer) heading = easeAngle(baseAngle,heading,aimWeight);
-        // At contact the beak stays on the offering while the head and body move together.
-        const originX = neck[0]+frame.grip*(baseTip[0]-neck[0]), originY = neck[1]+frame.grip*(baseTip[1]-neck[1]);
-        const dx = pointer[0]-originX, dy = pointer[1]-originY;
+        const dx = pointer[0]-neck[0], dy = pointer[1]-neck[1];
         if (Math.hypot(dx,dy) > rig.centerRadius)
           heading = easeAngle(heading,Math.atan2(dy,dx),1-Math.exp(-dt/rig.follow));
         const x = Math.cos(heading);
@@ -123,15 +133,15 @@
       const cos = Math.cos(angle-axis)*depth, sin = Math.sin(angle-axis)*depth;
       const a = cos*side, b = sin*side, c = -sin, d = cos;
       head = new DOMMatrix([a,b,c,d,neck[0]-a*rig.neck[0]-c*rig.neck[1],neck[1]-b*rig.neck[0]-d*rig.neck[1]]);
-      if (frame.grip>0) {
-        const aimedTip=transformPoint(head,rig.beak);
-        const x=frame.grip*(baseTip[0]-aimedTip[0]), y=frame.grip*(baseTip[1]-aimedTip[1]);
-        head.e+=x; head.f+=y;
-        body.e+=x; body.f+=y;
-      }
+    }
+    if (frame.shakeAngle) {
+      const degrees = frame.shakeAngle * (mirror ? -1 : 1) * 180 / Math.PI;
+      head = new DOMMatrix().translate(...neck).rotate(degrees).translate(-neck[0],-neck[1]).multiply(head);
+    }
+    if (follow) {
       if (pointer) {
         const local = transformPoint(head.inverse(),pointer);
-        const x=(local[0]-rig.eye[0])*rig.eyeGain, y=(local[1]-rig.eye[1])*rig.eyeGain;
+        const x=(local[0]-rig.eye[0]-frame.cheekShift)*rig.eyeGain, y=(local[1]-rig.eye[1])*rig.eyeGain;
         let fraction=1;
         for (const [nx,ny,clearance] of rig.limits) {
           const toward=-nx*x-ny*y;
@@ -145,7 +155,7 @@
       if (!aimWeight && Math.hypot(gaze[0]-frame.eyeOffset[0],gaze[1]-frame.eyeOffset[1]) < .005) eyeShift=null;
     }
     const tip = transformPoint(head,rig.beak);
-    return {body,head,gaze,carry:[tip[0],tip[1]+19*depth],shift:[tip[0]-baseTip[0],tip[1]-baseTip[1]]};
+    return {body,head,gaze,carry:[tip[0],tip[1]+19*depth]};
   }
 
   function bird(ctx, frame, pose) {
@@ -190,7 +200,15 @@
     const dx = pointer ? (pointer[0]-rig.foot[0])*facing : 0;
     behind = pointer && dx > (behind ? 38 : 82) ? behind+dt : 0;
     if (behind >= 1.2) { turnTime = 0; behind = idleTime = 0; return [beta.turn[0],facing<0,'转身']; }
-    return [idle,facing<0,pointer?'追视':names[idle.action]];
+    return [idle,facing<0,idle.action === 'None' && pointer ? '追视' : names[idle.action]];
+  }
+  // Finish the current arc before resetting the idle timer or starting an offering.
+  function remainingHop() {
+    const start = Math.floor(idleTime * beta.fps) % beta.idle.length;
+    if (turnTime >= 0 || beta.idle[start].hopHeight <= 0) return null;
+    let contact = start + 1;
+    while (contact < beta.idle.length && beta.idle[contact].hopHeight > 0) contact++;
+    return beta.idle.slice(start, contact + 4);
   }
   function paintStage(canvas, buffer, model, values, altar, time, reduced, paintObjects) {
     buildFloor(buffer,model,values,altar);
@@ -207,6 +225,7 @@
     let values = steady(Number(lights.value)), altar = 1, pose, mirror = false, label, items = [], time = clock;
     if (free) {
       idleTime += dt;
+      if (idleResetAt >= 0 && idleTime >= idleResetAt) { idleTime=0; idleResetAt=-1; }
       [pose,mirror,label] = perchPose(dt,beta.idle[Math.floor(idleTime*beta.fps)%beta.idle.length]);
       altar = dragging && hot(pointer) ? 2 : 1;
     } else {
@@ -215,26 +234,25 @@
       const i = Math.min(clip.length-1,Math.floor(elapsed*beta.fps+1e-5)), f = clip[i];
       time = i/beta.fps;
       seek.value = i; id('time').value = time.toFixed(2)+' 秒';
-      if (mode === 'idle' || mode === 'flap' || mode === 'turnReplay') {
+      if (mode === 'idle' || mode === 'flap' || mode === 'hop' || mode === 'turnReplay') {
         pose = f;
         label = mode === 'turnReplay' ? '换爪转身' : names[f.action];
       }
       else {
         pose = f.bird; label = cues[f.cue] || f.cue; values = f.light; items = f.items;
+        if (offeredLanding && !pose.gazeLocked && i < offeredLanding.frames.length) {
+          pose = offeredLanding.frames[i]; mirror = offeredLanding.mirror;
+        }
         altar = time <= .42 ? 3 : 0;
       }
     }
     const live = livePose(pose,mirror,dt);
-    if (!items.some(item=>item.fallWeight)) releaseShift = null;
-    else if (releaseShift === null) releaseShift = wasCarrying ? live.shift : [0,0];
-    wasCarrying = items.some(item=>item.held);
     paintStage(picture,floor,beta,values,altar,time,mode==='reduced',c => {
       if (free) relic(c,1,dragging && pointer ? pointer : itemOrigin);
       for (const item of items) {
         let at = item.held ? live.carry : item.at;
-        if (item.fallWeight && releaseShift) at = at.map((v,i)=>v+releaseShift[i]*item.fallWeight[i]);
-        if (dropped && mode === 'round' && item.kind === 1 && time < .45) {
-          const remaining = (1-Math.min(1,time/.45))**2;
+        if (dropped && mode === 'round' && item.kind === 1 && time < beta.offerFly) {
+          const remaining = (1-time/beta.offerFly)**2;
           at = [at[0]+(dropped[0]-itemOrigin[0])*remaining,at[1]+(dropped[1]-itemOrigin[1])*remaining];
         }
         relic(c,item.kind,at,item.scale,item.alpha);
@@ -247,7 +265,7 @@
   function pause() { running = false; id('play').textContent = '播放'; }
   function reset() {
     elapsed = 0; turnTime = -1; behind = 0; facing = 1; idleTime = 0;
-    aimWeight = 0; hadPointer = false; eyeShift = releaseShift = null; wasCarrying = false;
+    aimWeight = 0; hadPointer = false; eyeShift = null; idleResetAt = -1; offeredLanding = null; previousLock = false;
     pointer = lastWatch = null; dragging = false; dropped = null;
     const free = selector.value === 'free';
     id('freeControls').hidden = !free; id('transport').hidden = free;
@@ -255,7 +273,11 @@
     id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。将左上方吊坠拖进地面的金环可试投。' : '可移动指针观察渡鸦，暂停或拖动进度条可逐帧查看。';
     running = true; id('play').textContent = '暂停';
   }
-  function offer(at) { selector.value='round'; reset(); dropped=at; }
+  function offer(at) {
+    const frames = remainingHop(), mirror = facing < 0;
+    selector.value='round'; reset(); dropped=at; pointer=at;
+    if (frames) offeredLanding={frames,mirror};
+  }
   selector.onchange = reset;
   id('offer').onclick = () => offer(null);
   compare.onchange = () => { id('beforePanel').hidden=!compare.checked; id('panels').classList.toggle('compare',compare.checked); };
@@ -264,11 +286,16 @@
     if (+seek.value >= +seek.max) elapsed=0;
     running=true; id('play').textContent='暂停';
   };
-  seek.oninput = () => { pause(); elapsed=seek.value/beta.fps; releaseShift = null; wasCarrying = false; };
+  seek.oninput = () => { pause(); elapsed=seek.value/beta.fps; offeredLanding=null; };
   picture.onpointermove = e => {
     pointer=coords(e);
     if (!lastWatch || Math.hypot(pointer[0]-lastWatch[0],pointer[1]-lastWatch[1])>4) {
-      lastWatch=pointer; idleTime=0;
+      lastWatch=pointer;
+      if (idleResetAt < 0) {
+        const landing = remainingHop();
+        if (landing) idleResetAt=idleTime+landing.length/beta.fps;
+        else idleTime=0;
+      }
     }
     if (dragging) id('hint').textContent=hot(pointer)?'松手献祭':'将吊坠拖进地面的金环。';
   };
