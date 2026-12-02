@@ -1,0 +1,98 @@
+using Godot;
+using SurpriseRaven.Hooks.Raven;
+using static Program;
+
+internal static class BirdContactCases
+{
+    internal static void Run()
+    {
+        foreach (int fps in new[] { 30, 60, 144 })
+        foreach (Vector2? pointer in new Vector2?[] { null, new(530, 240), new(1520, 920) })
+        {
+            var bird = new RavenBirdMotion(RavenLayout.Perch, 52);
+            var timings = new RavenTimings();
+            var timeline = new RavenTimeline(timings, swallow: false, gainsLight: true);
+            float grabError = float.PositiveInfinity;
+            float maxFollowSpeed = 0;
+            Vector2? release = null;
+            double dt = 1d / fps;
+            while (!timeline.Finished)
+            {
+                Vector2 previous = bird.Position;
+                bool airborne = bird.Flying && bird.Visible;
+                bird.Update(dt, pointer);
+                if (bird.Visible && bird.Flying)
+                {
+                    CheckJoint(bird, timeline.Elapsed + dt, fps);
+                    if (airborne) maxFollowSpeed = Math.Max(maxFollowSpeed, previous.DistanceTo(bird.Position) * fps);
+                }
+                foreach (var cue in timeline.Advance(dt))
+                {
+                    RavenBirdCuesHooks.Apply(bird, cue, timings);
+                    if (cue == RavenCue.Grab)
+                        grabError = bird.CarryPosition.DistanceTo(RavenBirdMotion.OfferingCenter);
+                    if (cue == RavenCue.Drop)
+                    {
+                        var drawnTip = bird.HeadWorld * RavenBirdArtHooks.BeakTip;
+                        release = bird.CarryPosition;
+                        Check(release.Value.IsEqualApprox(drawnTip + Vector2.Down * (19 * bird.Depth)),
+                            "The released item hangs directly below the drawn tip of the upper bill");
+                    }
+                }
+            }
+
+            Check(grabError < 1, $"Offering meets the gripping bill ({fps} fps, pointer {pointer}, error {grabError:F3}px)");
+            Check(maxFollowSpeed < 1750, $"Pointer tracking follows the bank without jumping the body ({fps} fps, {maxFollowSpeed:F1}px/s)");
+            Check(release.HasValue, "A returning raven released the reward");
+            foreach (var homes in new[] { new[] { RavenLayout.Altar }, RavenLayout.Slots })
+            for (int i = 0; i < homes.Length; i++)
+            {
+                var start = RavenRewardDeliveryHooks.Sample(release!.Value, homes[i], 0, i, false);
+                var end = RavenRewardDeliveryHooks.Sample(release.Value, homes[i], 1, i, false);
+                Check(start.Center.IsEqualApprox(release.Value) && end.Center.IsEqualApprox(homes[i]),
+                    "The normal reward or each of the four bonus items travels from the painted bill to its slot");
+            }
+        }
+    }
+
+    private static void CheckJoint(RavenBirdMotion bird, double time, int fps)
+    {
+        // Probe inside both filled silhouettes. Touching outlines alone can hide a detached neck at full size.
+        Vector2 joint = bird.NeckWorld, x = bird.Transform.X, y = bird.Transform.Y;
+        Vector2[] probes = [joint, joint + x, joint - x, joint + y, joint - y];
+        var body = new Coverage(probes);
+        var head = new Coverage(probes);
+        RavenBirdArtHooks.PaintBody(new RavenPen(body).With(bird.Transform), bird.Pose);
+        RavenBirdArtHooks.PaintHead(new RavenPen(head).With(bird.HeadWorld), bird.Pose, bird.PupilOffset);
+        if (!body.Complete || !head.Complete)
+            throw new InvalidOperationException($"Painted neck separates from the breast at {time:F3}s ({fps} fps)");
+    }
+
+    private sealed class Coverage(Vector2[] probes) : IRavenPainter
+    {
+        private readonly bool[] _covered = new bool[probes.Length];
+        internal bool Complete => Array.TrueForAll(_covered, hit => hit);
+
+        public void Fill(Vector2[] polygon, Color color) => Include(polygon);
+        public void Shade(Vector2[] polygon, Color[] colors) => Include(polygon);
+        public void Stroke(Vector2[] points, Color color, float width, bool closed) { }
+
+        private void Include(Vector2[] polygon)
+        {
+            for (int n = 0; n < probes.Length; n++)
+            {
+                if (_covered[n]) continue;
+                var p = probes[n];
+                bool inside = false;
+                for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+                {
+                    var a = polygon[j];
+                    var b = polygon[i];
+                    if ((a.Y > p.Y) != (b.Y > p.Y) && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X)
+                        inside = !inside;
+                }
+                _covered[n] = inside;
+            }
+        }
+    }
+}

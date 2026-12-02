@@ -42,6 +42,7 @@ internal static class Program
         PetVisualCases.Run();
         CampCharacterCases.Run();
         BirdVisualCases.Run();
+        BirdContactCases.Run();
         PropVisualCases.Run();
         SharedPresentationCases.Run();
         SinglePresentationCases.Run();

@@ -2,9 +2,6 @@ using Godot;
 
 namespace SurpriseRaven.Hooks.Raven;
 
-// Articulation of the painted raven: Flight blends perched (folded) into airborne (spread) wings.
-internal struct RavenBirdPose { internal float Flight, Lift, Fold, Head, Beak, Blink, Ruffle, Tail, Legs, Crouch, FootLift, FarFootLift, TurnFront; internal Vector2 NeckOffset; }
-
 // Engine-free raven motion shared by the stage and the offline preview. Wingbeats accumulate phase,
 // so frequency and amplitude changes never jump; body pitch, bob and facing follow the flight path.
 internal sealed partial class RavenBirdMotion
@@ -38,7 +35,7 @@ internal sealed partial class RavenBirdMotion
     internal RavenBirdPose Pose => _pose;
     internal float WingPhase => (float)_phase;
     internal float WingHz => _hz;
-    internal Vector2 Scale => new(MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing) * Depth, _bodyStretch * Depth);
+    internal Vector2 Scale => new((Turning ? _turnFrom : MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing)) * Depth, _bodyStretch * Depth);
     internal Transform2D Transform => new(Rotation, Scale, 0, Position);
     internal Vector2 FootPivot => Transform * RavenBirdArtHooks.Feet;
 
@@ -93,7 +90,7 @@ internal sealed partial class RavenBirdMotion
         // Continue from the current pose: the path carries position, depth and opacity; the bob rides on top.
         if (fromPerch || airborne) points[0] = new RavenRoutePoint(Position - new Vector2(0, _bob), Depth, Alpha);
         float start = fromPerch ? 0 : airborne ? _speed : 220, end = _landing ? 0 : 260;
-        _path = new RavenFlightPath(points, duration, start, end, anchorIndex, anchorAt);
+        _path = new RavenFlightPath(points, duration, start, end, anchorIndex, anchorAt, anchorSlowdown: _landing ? 0.7f : 0.25f);
         _flightTime = 0;
         if (fromPerch) { _phase = 0; _hz = TakeoffHz; }
         else if (!airborne)

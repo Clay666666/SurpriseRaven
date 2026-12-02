@@ -24,8 +24,20 @@ internal sealed partial class RavenBirdMotion
 
     internal Vector2 NeckWorld => Transform * (RavenBirdArtHooks.Neck + _pose.NeckOffset);
     private int BodySide => Facing < 0 ? -1 : 1;
-    private float NaturalAngle => (RavenBirdArtHooks.BeakAxis.Rotated(_pose.Head)
-        * new Vector2(BodySide, 1)).Angle() + Rotation;
+    private float NaturalAngle
+    {
+        get
+        {
+            Vector2 axis = RavenBirdArtHooks.BeakAxis.Rotated(_pose.Head);
+            if (!Flying) return (axis * new Vector2(BodySide, 1)).Angle() + Rotation;
+            // Lead the dive with the bill pointed down through the bank. On the
+            // return arc it sweeps overhead. Both side views share this bearing
+            // at the midpoint, including while pointer tracking pins the bill.
+            float pitch = Mathf.Atan2(axis.Y, -axis.X);
+            float bank = Mathf.SmoothStep(-1, 1, -Facing);
+            return Mathf.Lerp((_landing ? -Mathf.Pi : Mathf.Pi) - pitch, pitch, bank) + Rotation;
+        }
+    }
     internal Transform2D NaturalHeadWorld => RavenBirdGazeHooks.PlaceHead(NeckWorld, NaturalAngle, BodySide, Depth);
 
     // At the grip, rotate the whole bird about its contacting beak tip by
@@ -36,7 +48,7 @@ internal sealed partial class RavenBirdMotion
         {
             if (!Flying || _landing || _contactAt < 0) return 0;
             float relative = (float)(_flightTime - _contactAt);
-            return Mathf.SmoothStep(-0.42f, -0.035f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.40f, relative));
+            return Mathf.SmoothStep(-0.28f, -0.01f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.40f, relative));
         }
     }
     internal Vector2 GrabTip => OfferingCenter - Vector2.Down * (19 * Depth);
@@ -70,7 +82,7 @@ internal sealed partial class RavenBirdMotion
             _aimWeight = 1;
             Vector2 naturalTip = NaturalHeadWorld * RavenBirdArtHooks.BeakTip;
             // Solving against this interpolated origin also keeps the ray aimed
-            // during partial anchoring. At full contact naturalTip equals GrabTip.
+            // during partial anchoring and preserves the scripted tip at the grip.
             Vector2 ray = position - NeckWorld.Lerp(naturalTip, GrabAnchorWeight);
             if (ray.LengthSquared() > RavenBirdGazeHooks.CenterRadius * RavenBirdGazeHooks.CenterRadius)
                 _aimAngle = Mathf.LerpAngle(_aimAngle, ray.Angle(), 1 - Mathf.Exp(-dt / RavenBirdGazeHooks.FollowSeconds));

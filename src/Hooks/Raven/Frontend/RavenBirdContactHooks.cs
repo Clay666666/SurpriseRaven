@@ -30,14 +30,15 @@ internal sealed partial class RavenBirdMotion
         }
         float open = Mathf.SmoothStep(-0.32f, -0.14f, relative) * (1 - Mathf.SmoothStep(-0.09f, 0, relative));
         _pose.Beak = Math.Max(_pose.Beak, open * 0.9f + 0.16f * reach);
-        // The jaws meet the upper part of the resting icon. Track through the cue's
-        // sampling frame, then transfer its weight into the climb without snapping.
-        if (reach > 0 && Mathf.Abs(Facing) > 0.5f)
+        // The short neck extension stays seated in the breast. Steer the whole
+        // bird through the grip so its bill, head and shoulders arrive together.
+        float grip = Mathf.SmoothStep(-0.17f, -0.035f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.20f, relative));
+        if (grip > 0)
         {
-            float grip = Mathf.SmoothStep(-0.155f, -0.035f, relative) * (1 - Mathf.SmoothStep(0.04f, 0.19f, relative));
-            var scriptedCenter = NaturalHeadWorld * RavenBirdArtHooks.BeakTip + new Vector2(0, 19 * Depth);
-            var correction = Transform.AffineInverse().BasisXform(OfferingCenter - scriptedCenter);
-            _pose.NeckOffset += correction.LimitLength(54) * grip;
+            const float trim = 8f;
+            Vector2 error = GrabTip - NaturalHeadWorld * RavenBirdArtHooks.BeakTip;
+            // Ease into a bounded trim as the authored swoop crosses the offering.
+            Position += error * (grip * trim / Mathf.Sqrt(trim * trim + error.LengthSquared()));
         }
     }
 }

@@ -32,11 +32,28 @@ internal static class RavenBirdWingArtHooks
 
     internal static void Paint(RavenPen pen, in RavenBirdPose pose, bool far)
     {
-        float elevation = Elevation(pose.Lift), perspective = far ? 0.88f : 1f;
+        bool perched = pose.Flight < 0.35f;
+        float elevation = Elevation(perched ? pose.PerchWingLift : pose.Lift), perspective = far ? 0.88f : 1f;
         var span = ((far ? FarDepth : NearDepth) * Mathf.Cos(elevation) + Up * Mathf.Sin(elevation)) * perspective;
         var chord = new Vector2(1f, 0.1f) * perspective;
-        var wing = pen.With(new Transform2D(span, chord, far ? FarShoulder : NearShoulder));
-        float fold = pose.Fold, armLength = 1 - 0.2f * fold;
+        var shoulder = far ? FarShoulder : NearShoulder;
+        float fold = pose.Fold;
+        if (perched)
+        {
+            float open = pose.WingSpread;
+            shoulder = far ? new(-21, -23) : new(-30, -18);
+            float up = (pose.PerchWingLift + 1) * 0.5f;
+            span = far ? new Vector2(-0.52f + 0.14f * up, Mathf.Lerp(0.52f, -0.96f, up))
+                : new Vector2(0.64f + 0.06f * up, Mathf.Lerp(0.66f, -0.83f, up));
+            span *= perspective;
+            var across = new Vector2(-span.Y, span.X) * (far ? -0.58f : 0.66f);
+            chord = across + span * (far ? 0.08f : 0.20f);
+            span = new Vector2(0.54f, 0.12f).Lerp(span, open);
+            chord = new Vector2(0.19f, 0.09f).Lerp(chord, open);
+            fold = Mathf.Lerp(0.08f, 0.20f + 0.14f * (1 - pose.PerchWingLift), open);
+        }
+        var wing = pen.With(new Transform2D(span, chord, shoulder));
+        float armLength = 1 - 0.2f * fold;
         float tone = far ? 0.38f : 0;
         Color baseColor = RavenBirdArtHooks.Plumage.Darkened(tone), shadow = RavenBirdArtHooks.Shadow.Darkened(tone);
         Color indigo = RavenBirdArtHooks.Indigo.Darkened(tone), sheen = RavenBirdArtHooks.Sheen.Darkened(tone);

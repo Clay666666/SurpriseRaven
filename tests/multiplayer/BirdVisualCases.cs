@@ -12,6 +12,7 @@ internal static class BirdVisualCases
             TestFlight(fps);
             TestInterruptedTurn(fps);
             BirdCircleCases.Run(fps);
+            BirdPerchCases.Run(fps);
         }
         TestNewRound();
         TestEyeEnvelope();
@@ -51,8 +52,9 @@ internal static class BirdVisualCases
 
         var reduced = new RavenBirdMotion(RavenLayout.Perch, 1) { ReducedMotion = true };
         for (int i = 0; i < 16 * fps; i++) reduced.Update(dt, behind);
-        Check(reduced.Facing == 1 && !reduced.Turning && reduced.IdleAction == RavenIdleAction.None
-            && reduced.Pose.Ruffle < 0.01f, "Reduced motion keeps the silhouette steady");
+        Check(reduced.Facing == 1 && !reduced.Turning && reduced.Pose.WingSpread <= 0.12f &&
+            reduced.Pose.FootLift <= 0.12f && reduced.Pose.Ruffle <= 0.12f,
+            "Reduced motion keeps the bird facing forward and limits perched gestures");
     }
 
     private static void TestFlight(int fps)
@@ -187,7 +189,8 @@ internal static class BirdVisualCases
             }
             last = idle.IdleAction;
         }
-        Check(seen.Count == 3, "Quiet playback exercises listening, foot changes and shoulder preening");
+        Check(seen.SetEquals(Enum.GetValues<RavenIdleAction>().Where(a => a != RavenIdleAction.None)),
+            "Quiet playback exercises listening, foot changes, shoulder preening and perched wingbeats");
         while (idle.IdleAction == RavenIdleAction.None) idle.Update(1.0 / 60);
         idle.Anticipate(0.5);
         Check(idle.IdleAction == RavenIdleAction.None && !idle.Turning, "Offer interrupts an idle gesture immediately");

@@ -26,20 +26,37 @@ internal readonly struct RavenPen
 {
     private readonly IRavenPainter _target;
     private readonly Transform2D _transform;
+    private readonly float _opacity;
 
-    internal RavenPen(IRavenPainter target) : this(target, Transform2D.Identity) { }
-    private RavenPen(IRavenPainter target, Transform2D transform) { _target = target; _transform = transform; }
+    internal RavenPen(IRavenPainter target) : this(target, Transform2D.Identity, 1) { }
+    private RavenPen(IRavenPainter target, Transform2D transform, float opacity)
+        { _target = target; _transform = transform; _opacity = opacity; }
 
-    internal RavenPen With(Transform2D local) => new(_target, _transform * local);
+    internal RavenPen With(Transform2D local) => new(_target, _transform * local, _opacity);
+    internal RavenPen Faded(float opacity) => new(_target, _transform, _opacity * opacity);
     internal RavenPen At(Vector2 pivot, float rotation = 0, float scale = 1) => With(new Transform2D(rotation, Vector2.One * scale, 0, pivot));
     internal RavenPen Around(Vector2 pivot, float rotation) =>
         rotation == 0 ? this : With(new Transform2D(rotation, pivot) * new Transform2D(0, -pivot));
     internal Transform2D Transform => _transform;
 
-    internal void Fill(Vector2[] points, Color color) { if (color.A > 0.004f) _target.Fill(Map(points), color); }
-    internal void Shade(Vector2[] points, Color[] colors) => _target.Shade(Map(points), colors);
+    internal void Fill(Vector2[] points, Color color)
+    {
+        color.A *= _opacity;
+        if (color.A > 0.004f) _target.Fill(Map(points), color);
+    }
+    internal void Shade(Vector2[] points, Color[] colors)
+    {
+        if (_opacity != 1)
+        {
+            var faded = new Color[colors.Length];
+            for (int i = 0; i < colors.Length; i++) faded[i] = new Color(colors[i], colors[i].A * _opacity);
+            colors = faded;
+        }
+        _target.Shade(Map(points), colors);
+    }
     internal void Stroke(Vector2[] points, Color color, float width, bool closed = false)
     {
+        color.A *= _opacity;
         if (color.A > 0.004f) _target.Stroke(Map(points), color, width * Mathf.Sqrt(Mathf.Abs(_transform.Determinant())), closed);
     }
 

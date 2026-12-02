@@ -32,7 +32,7 @@ internal static class RavenLayout
     internal const int AwayGrab = 4;
     internal static readonly RavenRoutePoint[] AwayRoute =
     [
-        new(Perch), new(new(930, 194)), new(new(800, 360), 1.04f), new(new(776, 760), 1.08f), new(new(832, 906), 1.1f),
+        new(Perch), new(new(930, 194)), new(new(800, 360), 1.04f), new(new(776, 760), 1.08f), new(new(838, 858), 1.1f),
         new(new(990, 830), 1.06f), new(new(1130, 620), 0.86f), new(new(1225, 440), 0.6f, 0.75f), new(new(1270, 310), 0.42f, 0)
     ];
 
