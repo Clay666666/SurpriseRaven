@@ -6,11 +6,12 @@ using static RavenPreview.Drawing;
 namespace RavenPreview;
 
 internal sealed record BirdFrame(int[] body, int[] head, int[] pupil, int[] wing, float[] matrix, float headStretch, float hopHeight,
-    float beakOpen, float wingLift, float wingSpread,
+    float beakOpen, float jawAngle, float idleHeadFocus, float idleHeadTurn, float wingLift, float wingSpread, float facing, MarchFrame? march,
     float[] headMatrix, float[] eyeOffset, float lid, float grip, float alpha, string action, bool gazeLocked);
+internal sealed record MarchFrame(float[] near, float[] far, float nearKick, float farKick, float turn, float[] tip, float[] eye);
 internal sealed record ItemFrame(int kind, float[] at, float[] scale, float alpha, bool held = false);
 
-internal sealed class Clips(Drawing draw, RavenTimings timings)
+internal sealed partial class Clips(Drawing draw, RavenTimings timings)
 {
     internal const int Fps = 30;
     private const int Steps = 2;
@@ -27,23 +28,31 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
             body = draw.Layer(p => RavenBirdArtHooks.PaintBody(p, pose));
             wing = draw.Layer(p => RavenBirdArtHooks.PaintNearWing(p, pose));
             var full = draw.Layer(p => RavenBirdArtHooks.PaintHead(p, pose, Vector2.Zero));
-            var eye = draw.Layer(p => RavenBirdEyeHooks.Paint(p, pose.Blink, Vector2.Zero));
+            var eye = draw.Layer(p => RavenBirdArtHooks.PaintEye(p, pose, Vector2.Zero));
             if (!full.AsSpan(full.Length-eye.Length).SequenceEqual(eye))
                 throw new InvalidOperationException("The exported head and open eye must use the same painted eye geometry.");
             // The aperture follows the head. The remaining eye shapes translate within it.
             pupil = eye[1..];
             head = full[..^pupil.Length];
         }
-        return new(body, head, pupil, wing, Matrix(bird.Transform), pose.HeadStretch, bird.HopHeight, pose.Beak, pose.PerchWingLift, pose.WingSpread,
+        var grip = bird.Transform * pose.GripToBody;
+        var march = pose.March;
+        var feet = march.Active ? new MarchFrame(Point(grip * march.NearPad), Point(grip * march.FarPad),
+            march.NearKick, march.FarKick, pose.PerchTurn, Point(RavenBirdMarchHeadHooks.BillTip(pose)),
+            Point(RavenBirdMarchHeadHooks.NearEye(pose))) : null;
+        return new(body, head, pupil, wing, Matrix(bird.Transform), pose.HeadStretch, bird.HopHeight, pose.Beak,
+            RavenBirdArtHooks.JawAngle(pose), pose.IdleHeadFocus, bird.IdleHeadTurn, pose.PerchWingLift, pose.WingSpread, bird.Facing, feet,
             Matrix(recordGaze || bird.GazeLocked ? bird.HeadWorld : bird.NaturalHeadWorld), Point(bird.PupilOffset),
             1 - .88f * pose.Blink, bird.GrabAnchorWeight, N(bird.Alpha), bird.IdleAction.ToString(), bird.GazeLocked);
     }
 
     private static RavenBirdMotion NewBird(bool reduced = false) => new(RavenLayout.Perch, 7919) { ReducedMotion = reduced };
+    // This seed visits every gesture in about a minute, including both sides of a march.
+    private static RavenBirdMotion NewIdleBird() => new(RavenLayout.Perch, 18);
 
     internal BirdFrame[] Idle()
     {
-        var bird = NewBird();
+        var bird = NewIdleBird();
         var frames = new List<BirdFrame>();
         var missing = Enum.GetValues<RavenIdleAction>().Where(action => action != RavenIdleAction.None).ToHashSet();
         int settledFrames = 0;
@@ -54,7 +63,7 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
             settledFrames = bird.IdleAction == RavenIdleAction.None ? settledFrames + 1 : 0;
             frames.Add(Bird(bird));
             if (frames.Count >= Fps * 240)
-                throw new InvalidOperationException("The idle replay did not capture every gesture.");
+                throw new InvalidOperationException($"Timed out sampling idle gestures. Missing: {string.Join(", ",missing)}");
         } while (missing.Count > 0 || settledFrames < Fps / 2);
         return frames.ToArray();
     }
@@ -101,9 +110,15 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
         return frames.ToArray();
     }
 
-    internal object[] Round(bool bonus, bool swallow, bool reduced = false)
+    internal object[] Round(bool bonus, bool swallow, bool reduced = false, bool faceRight = false)
     {
         var bird = NewBird(reduced);
+        if (faceRight)
+        {
+            var behind = bird.FootPivot + Vector2.Right * 400;
+            for (int tick = 0; tick < Fps * Steps * 2; tick++) bird.Update(Dt, behind);
+            bird.ForgetPointer();
+        }
         var timeline = new RavenTimeline(timings, swallow, !swallow);
         var frames = new List<object>();
         var candles = Enumerable.Range(0, 10).Select(i => RavenCandleLight.Steady(RavenCandleLightHooks.IsLit(i, 3))).ToArray();

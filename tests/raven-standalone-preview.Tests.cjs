@@ -37,7 +37,8 @@ const point = (m,p) => [m[0]*p[0]+m[2]*p[1]+m[4], m[1]*p[0]+m[3]*p[1]+m[5]];
 const ids = list => Array.isArray(list) && list.every(id=>Number.isInteger(id) && id>=0 && id<beta.shapes.length);
 const validMatrix = m => m.length===6 && m.every(Number.isFinite);
 assert.ok(rig.limits.length && rig.follow>0 && rig.returnTime>0 && rig.centerRadius>0);
-for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swallow","reduced"]) {
+const perchedClips = ["idle","turn","turnReplay","listen","preen","shift","flap","hop","march"];
+for (const clip of [...perchedClips,"round","roundRight","bonus","swallow","reduced"]) {
     assert.ok(beta[clip].length>1, "Missing sampled sequence: "+clip);
     for (const sample of beta[clip]) {
         const frame = sample.bird ?? sample;
@@ -46,10 +47,11 @@ for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swa
         const [a,b,c,d] = frame.headMatrix;
         assert.ok(Math.abs(a*c+b*d)<1e-5 && Math.abs(Math.hypot(a,b)-Math.hypot(c,d))<1e-5,
             "The head must remain rigid through body turns and flight");
-        if (["idle","turn","turnReplay","flap","hop"].includes(clip)) {
+        if (perchedClips.includes(clip)) {
             const foot = point(frame.matrix,rig.localFoot);
             assert.ok(frame.hopHeight === 0 || frame.action === "DoubleHopStretch");
-            assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]+frame.hopHeight-rig.foot[1])<.001,"Feet drifted off the recorded jump arc");
+            assert.ok(Math.abs(foot[1]+frame.hopHeight-rig.foot[1])<.001,"Feet drifted off the recorded jump arc");
+            if (!frame.march) assert.ok(Math.abs(foot[0]-rig.foot[0])<.001,"Perched feet left the cap centre");
             assert.ok(frame.head.length && frame.pupil.length && frame.body.length,"Incomplete perched silhouette");
         }
         if ((clip === "round" || clip === "bonus") && frame.grip > 0) {
@@ -59,7 +61,34 @@ for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swa
         }
     }
 }
-assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["DoubleHopStretch","Listen","None","Preen","ShiftFoot","WingFlap"]);
+assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["DoubleHopStretch","Listen","March","None","Preen","ShiftFoot","WingFlap"]);
+for (const [name, action] of [["listen","Listen"],["preen","Preen"],["shift","ShiftFoot"],["march","March"]]) {
+    const clip=beta[name];
+    assert.equal(clip[0].action,"None"); assert.equal(clip.at(-1).action,"None");
+    assert.deepEqual([...new Set(clip.filter(f=>f.action!=="None").map(f=>f.action))],[action]);
+    if (name==="listen" || name==="preen") assert.ok(clip.some(f=>f.idleHeadFocus>.9));
+}
+const marching=beta.march.filter(f=>f.action==="March");
+assert.equal(beta.march[0].facing,-beta.march.at(-1).facing);
+const steps=marching.reduce((peaks,f,i)=>{
+    const kick=Math.max(f.march.nearKick,f.march.farKick);
+    const prior=i ? Math.max(marching[i-1].march.nearKick,marching[i-1].march.farKick) : 0;
+    if (kick>.8 && prior<=.8) peaks.push(f.march.nearKick>f.march.farKick ? "near" : "far");
+    return peaks;
+},[]);
+assert.deepEqual(steps,["near","far","far","near"],"The two original legs alternate on both sides of the pivot");
+const front=marching.reduce((a,b)=>Math.abs(a.march.turn-.5)<Math.abs(b.march.turn-.5)?a:b).march;
+assert.ok(Math.abs(front.tip[0]-rig.neck[0])<10 && front.tip[1]>front.eye[1]+8,
+    "The frontal bill projects toward the camera below eye level");
+assert.equal(beta.marchRecovery.length,marching.length);
+for (const [i,frames] of beta.marchRecovery.entries()) {
+    assert.deepEqual(frames[0].matrix,marching[i].matrix);
+    assert.deepEqual(frames[0].march,marching[i].march);
+    const end=frames.at(-1),foot=point(end.matrix,rig.localFoot);
+    assert.equal(end.march,null);
+    assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]-rig.foot[1])<.001);
+}
+assert.equal(beta.roundRight[0].bird.facing,-1);
 assert.ok(beta.flap[0].action === "None" && beta.flap.at(-1).action === "None" &&
     beta.flap.some(frame=>frame.action === "WingFlap" && frame.wing.length), "Missing grounded wing opening and recovery");
 const downstrokes = [];
@@ -85,12 +114,15 @@ for (const f of beta.hop) {
 assert.equal(hops,2); assert.equal(contacts,2);
 assert.equal(stretches,1);
 assert.ok(beta.hop.some(f=>f.headStretch > .5 && f.beakOpen > .5));
+const fullGape=beta.hop.filter(f=>f.jawAngle>.73);
+assert.ok(fullGape.length>=6 && fullGape.every((f,i)=>!i || beta.hop.indexOf(f)===beta.hop.indexOf(fullGape[i-1])+1),
+    "Hold a fully opened jaw over consecutive frames before closing");
 assert.equal(beta.hop.at(-1).beakOpen,0);
-for (const [clip,action,seconds] of [[beta.hop,"DoubleHopStretch",.90],[beta.flap,"WingFlap",.72]]) {
+for (const [clip,action,seconds] of [[beta.hop,"DoubleHopStretch",1.05],[beta.flap,"WingFlap",.72],[beta.march,"March",2.66]]) {
     const active = clip.filter(f=>f.action === action).length;
     assert.ok(Math.abs(active/beta.fps-seconds) <= 1/beta.fps, "Gesture duration: "+action);
 }
-for (const name of ["turnReplay","flap","hop","round","bonus"])
+for (const name of ["turnReplay","listen","preen","march","flap","hop","round","bonus"])
     assert.ok(page.includes('<option value="'+name+'">'), "Missing selectable playback: "+name);
 for (const [mode,count] of [["round",1],["bonus",4],["reduced",4]]) {
     const clip = beta[mode], firstLock = clip.findIndex(f=>f.bird.gazeLocked);

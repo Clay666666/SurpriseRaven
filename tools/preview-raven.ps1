@@ -8,7 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $tool = Join-Path $PSScriptRoot 'raven-preview'
 $dotnet = Join-Path $PSScriptRoot 'dotnet/dotnet.exe'
 $config = Join-Path $root 'assets/raven/raven-frontend.json'
-if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'artifacts/inspection/raven-0.4.9-beta2' }
+if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'artifacts/inspection/raven-beta2-perch-march' }
 $output = (New-Item -ItemType Directory -Force $OutputDirectory).FullName
 $work = Join-Path $root ('artifacts/inspection/preview-build-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 [void](New-Item -ItemType Directory $work)
@@ -61,7 +61,7 @@ foreach ($id in $textures) {
     $data[$id] = "data:$mime;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($asset))
 }
 $template = [IO.File]::ReadAllText((Join-Path $tool 'index.html'))
-$scripts = foreach ($name in @('flames.js','viewer.js')) {
+$scripts = foreach ($name in @('flames.js','perch.js','viewer.js')) {
     $source = [IO.File]::ReadAllText((Join-Path $tool $name))
     '<script>' + $source + '</script>'
 }

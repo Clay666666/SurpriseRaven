@@ -12,7 +12,7 @@ SurpriseRaven adds a relic exchange to *Slay the Spire 2*. When you obtain a qua
 
 **0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks and isolated headless tests on stable 0.111.1 and public-beta 0.114.0. Manual GUI validation is pending.
 
-**0.4.9-beta2** keeps the raven and its relic at full size as they fade from view. The raven follows the pointer again once it has returned to the lamp and folded its wings. After a quiet spell, it may give its blue-black wings two quick beats, or hop twice and raise its head to open its beak. Solo and shared visits use the same movements. Run `tools/preview-raven.ps1` to play them frame by frame against the new violet starfield. [Stage and animation checks](docs/plans/v0.4.9-beta2-frontend.md)
+**0.4.9-beta2** keeps the raven and its relic at full size as they fade from view. The raven follows the pointer again once it has returned to the lamp and folded its wings. After a quiet spell, it may tilt its head, shift feet, preen, flap, or hop twice and hold its beak open. It can also march two steps along the lamp, turn, and march back. Solo and shared visits use the same movements. Run `tools/preview-raven.ps1` to replay the head tilt, preening and march against the hand-painted sky. [Stage and animation checks](docs/plans/raven-beta2-perch-march.md)
 
 **The 0.4.9 development build adds shared multiplayer visits.** The first player to start a drag can offer one of their own relics. They can take the reward or pass it to their teammates. If multiple teammates want it, the chest uses rock-paper-scissors to decide. A bonus draft awards one relic, and the contributor keeps their original. A disconnected contributor has 30 seconds to reconnect before teammates can roll.
 
