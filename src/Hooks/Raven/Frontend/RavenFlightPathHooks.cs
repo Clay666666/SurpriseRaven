@@ -80,7 +80,8 @@ internal sealed class RavenFlightPath
             {
                 float from = _distance[seg * Steps], span = Math.Max(_distance[(seg + 1) * Steps] - from, 1e-4f);
                 float u = (_distance[seg * Steps + k] - from) / span;
-                result[seg * Steps + k] = 0.5f * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+                float value = 0.5f * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+                result[seg * Steps + k] = Mathf.Clamp(value, Math.Min(b, c), Math.Max(b, c));
             }
         }
         result[^1] = values[^1];

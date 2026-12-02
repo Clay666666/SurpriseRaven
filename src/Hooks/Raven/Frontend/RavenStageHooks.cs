@@ -128,7 +128,6 @@ internal sealed partial class RavenStageHooks : Control
             candle.Update(_time, delta);
         }
         _lamp.SetGroundLight(new(_candles[6].FlameStrength, _candles[7].FlameStrength));
-        _bird.Motion.SetOfferingGaze(_timeline?.GazeLocked == true);
         _bird.Update(_time, delta, !_bird.Motion.GazeLocked && IsVisibleInTree() && _canInteract());
         _rewards.Update(_time);
         if (_timeline is not null && _plan is { } plan)

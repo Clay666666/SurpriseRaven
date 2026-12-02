@@ -63,11 +63,15 @@ internal static class BirdPerchCases
         for (int i = 0; i < fps * 180 && bird.IdleAction != RavenIdleAction.WingFlap; i++) bird.Update(dt, restingMouse);
         Check(bird.IdleAction == RavenIdleAction.WingFlap, "Seeded quiet playback reaches the wing gesture");
         float peak = 0;
-        int downstrokes = 0;
+        int downstrokes = 0, frames = 0;
+        float firstLow = 0, secondLow = 0;
         bool descending = false;
         while (bird.IdleAction == RavenIdleAction.WingFlap)
         {
             var pose = bird.Pose;
+            if (frames * dt < 0.34) firstLow = Math.Min(firstLow, pose.PerchWingLift);
+            else secondLow = Math.Min(secondLow, pose.PerchWingLift);
+            frames++;
             peak = Math.Max(peak, pose.WingSpread);
             if (pose.PerchWingLift > 0.5f) descending = true;
             if (descending && pose.PerchWingLift < -0.5f) { downstrokes++; descending = false; }
@@ -78,6 +82,8 @@ internal static class BirdPerchCases
         }
         Check(downstrokes == 2 && (reduced ? peak is > 0.08f and < 0.15f : peak > 0.96f),
             "Two strokes use the normal or reduced spread without starting a flight");
+        Check(Math.Abs(frames * dt - .72) <= dt + .001 && firstLow < secondLow - .1f,
+            "The second beat tapers and both strokes finish within the 0.72s stretch");
         for (int i = 0; i < fps / 2; i++) bird.Update(dt, restingMouse);
         Check(bird.Pose.WingSpread == 0, "The idle wings finish folded");
         for (int i = 0; i < fps * 180 && bird.Pose.WingSpread < peak / 2; i++) bird.Update(dt, restingMouse);

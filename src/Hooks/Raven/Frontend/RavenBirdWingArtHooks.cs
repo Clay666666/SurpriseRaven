@@ -6,8 +6,6 @@ namespace SurpriseRaven.Hooks.Raven;
 
 internal static class RavenBirdWingArtHooks
 {
-    private static readonly Color Underwing = new(0.32f, 0.28f, 0.34f);
-    private static readonly Color ReflectedLight = new(0.57f, 0.44f, 0.39f);
     private static readonly Vector2[] Scapula = RavenPen.Curve([new(-0.86f, -0.32f), new(-0.42f, -0.85f),
         new(0.30f, -0.92f), new(1, -0.27f), new(0.83f, 0.45f), new(0.22f, 0.90f),
         new(-0.52f, 0.76f), new(-0.92f, 0.24f)], 3);
@@ -21,9 +19,9 @@ internal static class RavenBirdWingArtHooks
     internal static void Paint(RavenPen pen, in RavenBirdWingRigHooks wing, bool inShadow)
     {
         float dim = inShadow ? 0.32f : 0;
-        Color dark = Shadow.Lerp(Underwing, wing.Underside * 0.42f).Darkened(dim);
-        Color face = Indigo.Lerp(Sheen, 0.13f).Lerp(Underwing, wing.Underside * 0.85f).Darkened(dim);
-        Color ridge = Sheen.Lerp(ReflectedLight, wing.Underside * 0.85f).Darkened(dim);
+        Color dark = Shadow.Lerp(Plumage, 0.22f * (1 - wing.Underside)).Darkened(dim);
+        Color face = Indigo.Lerp(Plumage, 0.24f + 0.52f * wing.Underside).Darkened(dim);
+        Color ridge = Indigo.Lerp(Sheen, 0.42f * (1 - wing.Underside)).Darkened(dim);
         for (int i = 0; i < 6; i++)
         {
             var feather = wing.Primary(i);

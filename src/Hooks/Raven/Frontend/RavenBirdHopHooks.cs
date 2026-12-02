@@ -5,28 +5,31 @@ namespace SurpriseRaven.Hooks.Raven;
 internal sealed partial class RavenBirdMotion
 {
     // Seconds on the gesture clock. The interval between arcs is weight on the cap.
-    private const float FirstLift = 0.18f, FirstLand = 0.54f, SecondLift = 0.73f, SecondLand = 1.05f;
+    private const float FirstLift = 0.08f, FirstLand = 0.29f, SecondLift = 0.35f, SecondLand = 0.53f;
+    internal const float StretchLiftRadians = 0.60f;
     private float _hopRecoveryTime = -1, _hopRecoveryEnd;
     internal float HopHeight { get; private set; }
-    internal float IdleShakeAngle => 0.14f * _pose.HeadShake * (Facing < 0 ? -1 : 1);
 
     private void InterruptHop()
     {
-        if (IdleAction != RavenIdleAction.DoubleHopShake || HopHeight <= 0) return;
+        if (IdleAction != RavenIdleAction.DoubleHopStretch) return;
+        if (_pose.HeadStretch > 0) _pose.Beak = 0;
+        _pose.HeadStretch = 0;
+        if (HopHeight <= 0) return;
         _hopRecoveryTime = (float)_actionTime;
-        _hopRecoveryEnd = _hopRecoveryTime < FirstLand ? SecondLift : SecondLand + 0.18f;
+        _hopRecoveryEnd = _hopRecoveryTime < FirstLand ? SecondLift : 0.59f;
     }
 
     private void ClearHop()
     {
         _hopRecoveryTime = -1;
-        HopHeight = _pose.HeadShake = 0;
+        HopHeight = _pose.HeadStretch = 0;
     }
 
     private (float Bend, float Tuck) UpdateHop(float dt)
     {
         float t;
-        if (IdleAction == RavenIdleAction.DoubleHopShake) t = (float)_actionTime;
+        if (IdleAction == RavenIdleAction.DoubleHopStretch) t = (float)_actionTime;
         else if (_hopRecoveryTime >= 0)
         {
             t = Math.Min(_hopRecoveryTime + dt, _hopRecoveryEnd);
@@ -34,7 +37,7 @@ internal sealed partial class RavenBirdMotion
         }
         else
         {
-            HopHeight = _pose.HeadShake = 0;
+            HopHeight = _pose.HeadStretch = 0;
             return default;
         }
 
@@ -49,11 +52,14 @@ internal sealed partial class RavenBirdMotion
         float one = Arc(t, FirstLift, FirstLand), two = Arc(t, SecondLift, SecondLand);
         float motion = ReducedMotion ? 0.18f : 1;
         HopHeight = (24 * one + 19 * two) * motion;
-        float bend = Bend(t, 0, 0.12f, FirstLift) + Bend(t, FirstLand, 0.61f, SecondLift)
-            + Bend(t, SecondLand, 1.12f, 1.23f);
-        float shake = Mathf.Clamp((t - 1.25f) / 0.72f, 0, 1);
-        _pose.HeadShake = Mathf.Sin(shake * Mathf.Tau * 1.75f) * Mathf.SmoothStep(0, 0.12f, shake)
-            * (1 - Mathf.SmoothStep(0.40f, 1, shake)) * motion;
+        float bend = Bend(t, 0, 0.05f, FirstLift) + Bend(t, FirstLand, 0.32f, SecondLift)
+            + Bend(t, SecondLand, 0.56f, 0.59f);
+        if (IdleAction == RavenIdleAction.DoubleHopStretch)
+        {
+            _pose.HeadStretch = Mathf.SmoothStep(0.59f, 0.69f, t) * (1 - Mathf.SmoothStep(0.73f, 0.89f, t)) * motion;
+            float gape = Mathf.SmoothStep(0.63f, 0.70f, t) * (1 - Mathf.SmoothStep(0.75f, 0.84f, t));
+            _pose.Beak = Math.Max(_pose.Beak, gape * (ReducedMotion ? 0.32f : 0.94f));
+        }
         return (6.5f * bend * motion, 0.65f * (one + two) * motion);
     }
 }

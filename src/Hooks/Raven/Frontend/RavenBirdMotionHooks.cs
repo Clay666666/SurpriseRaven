@@ -44,12 +44,18 @@ internal sealed partial class RavenBirdMotion
         // Already arriving at the perch: let the landing settle instead of snapping.
         if (Visible && _path is not null && _landing) return;
         if (Visible && _path is null && (HopHeight > 0 || FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4)) return;
-        ResetToPerch();
+        PlaceOnPerch();
     }
 
     // A new shared snapshot can replace either half of a flight, including an
     // in-place reduced-motion fade. It needs a visible settled pose this frame.
     internal void ResetToPerch()
+    {
+        SetOfferingGaze(false);
+        PlaceOnPerch();
+    }
+
+    private void PlaceOnPerch()
     {
         _path = null;
         _landing = false;

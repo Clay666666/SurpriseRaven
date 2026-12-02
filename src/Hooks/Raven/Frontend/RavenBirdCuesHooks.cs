@@ -30,7 +30,11 @@ internal static class RavenBirdCuesHooks
                 bird.Fly(RavenLayout.ReturnRoute, t.ReturnFly, RavenLayout.ReturnDrop, (float)(t.DropAt / t.ReturnFly));
                 break;
             case RavenCue.Landed:
-                bird.Perch();
+                bird.LandAfterOffering();
+                break;
+            case RavenCue.Finish when !bird.Visible:
+                // A swallowed offering has no return flight.
+                bird.SetOfferingGaze(false);
                 break;
         }
     }

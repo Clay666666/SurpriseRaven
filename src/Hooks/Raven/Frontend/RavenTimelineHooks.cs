@@ -25,7 +25,6 @@ public sealed class RavenTimeline
 {
     private readonly IReadOnlyList<(double At, RavenCue Cue)> _schedule;
     private int _next;
-    private bool _stakeSettled, _rewardProduced;
 
     public RavenTimeline(RavenTimings timings, bool swallow)
         : this(swallow, Schedule(timings, swallow)) { }
@@ -45,9 +44,6 @@ public sealed class RavenTimeline
     public bool Swallow { get; }
     public double Elapsed { get; private set; }
     public bool Finished => _next >= _schedule.Count;
-    internal bool GazeLocked => _stakeSettled && !_rewardProduced && !Finished;
-    internal void StakeSettled() => _stakeSettled = true;
-    internal void RewardProduced() => _rewardProduced = true;
 
     public static IReadOnlyList<(double At, RavenCue Cue)> Schedule(RavenTimings t, bool swallow) =>
         ScheduleRound(t, swallow, t.Away, gainsLight: false);

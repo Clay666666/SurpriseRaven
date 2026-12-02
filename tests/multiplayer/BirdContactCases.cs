@@ -15,14 +15,28 @@ internal static class BirdContactCases
             float grabError = float.PositiveInfinity;
             float maxFollowSpeed = 0;
             Vector2? release = null;
+            float? carriedDepth = null;
+            float previousAlpha = 1;
+            int fadingFrames = 0;
+            bool stakeSettled = false;
             double dt = 1d / fps;
             while (!timeline.Finished)
             {
-                if (timeline.Elapsed + dt + 1e-9 >= timings.OfferFly) timeline.StakeSettled();
-                bird.SetOfferingGaze(timeline.GazeLocked);
+                if (!stakeSettled && timeline.Elapsed + dt + 1e-9 >= timings.OfferFly)
+                {
+                    bird.SetOfferingGaze(true);
+                    stakeSettled = true;
+                }
                 Vector2 previous = bird.Position;
                 bool airborne = bird.Flying && bird.Visible;
                 bird.Update(dt, pointer);
+                if (carriedDepth is { } depth)
+                {
+                    if (Math.Abs(bird.Depth - depth) > .00001f || bird.Alpha > previousAlpha || bird.Alpha < 0)
+                        throw new InvalidOperationException($"Held offering changes size or brightens at {timeline.Elapsed + dt:F3}s, {fps} fps");
+                    if (bird.Alpha is > .05f and < .95f) fadingFrames++;
+                    previousAlpha = bird.Alpha;
+                }
                 if (bird.Visible && bird.Flying)
                 {
                     CheckJoint(bird, timeline.Elapsed + dt, fps);
@@ -32,14 +46,22 @@ internal static class BirdContactCases
                 {
                     RavenBirdCuesHooks.Apply(bird, cue, timings);
                     if (cue == RavenCue.Grab)
+                    {
                         grabError = bird.CarryPosition.DistanceTo(RavenBirdMotion.OfferingCenter);
+                        carriedDepth = bird.Depth;
+                        Check(bird.Alpha > .99f, "The offering is fully visible as the bill closes");
+                    }
+                    if (cue == RavenCue.Gone)
+                    {
+                        Check(previousAlpha < .01f && fadingFrames > fps / 2, "The carried offering fades progressively into the sky");
+                        carriedDepth = null;
+                    }
                     if (cue == RavenCue.Drop)
                     {
                         var drawnTip = bird.HeadWorld * RavenBirdArtHooks.BeakTip;
                         release = bird.CarryPosition;
                         Check(release.Value.IsEqualApprox(drawnTip + Vector2.Down * (19 * bird.Depth)),
                             "The released item hangs directly below the drawn tip of the upper bill");
-                        timeline.RewardProduced();
                     }
                 }
             }

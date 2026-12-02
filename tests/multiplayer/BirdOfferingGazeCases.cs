@@ -6,8 +6,8 @@ internal static class BirdOfferingGazeCases
 {
     internal static void Run()
     {
-        InterruptHopAtSettlement(shaking: false);
-        InterruptHopAtSettlement(shaking: true);
+        InterruptHopAtSettlement(stretching: false);
+        InterruptHopAtSettlement(stretching: true);
         foreach (int fps in new[] { 30, 60, 144 })
         {
             ComparePointers(fps, immediate: false, reduced: false, swallow: false, hasRewards: true);
@@ -18,21 +18,21 @@ internal static class BirdOfferingGazeCases
         }
     }
 
-    private static void InterruptHopAtSettlement(bool shaking)
+    private static void InterruptHopAtSettlement(bool stretching)
     {
         var bird = new RavenBirdMotion(RavenLayout.Perch, 7919);
         const double dt = 1d / 60;
         for (int tick = 0; tick < 240 * 60; tick++)
         {
             bird.Update(dt);
-            if (bird.IdleAction != RavenIdleAction.DoubleHopShake ||
-                (shaking ? Math.Abs(bird.IdleShakeAngle) < .06f : bird.HopHeight < 4)) continue;
+            if (bird.IdleAction != RavenIdleAction.DoubleHopStretch ||
+                (stretching ? bird.Pose.Beak < .5f : bird.HopHeight < 4)) continue;
             float height = bird.HopHeight;
             bird.SetOfferingGaze(true);
-            Check(bird.IdleAction == RavenIdleAction.None && bird.IdleShakeAngle == 0 && bird.HopHeight == height,
-                "Immediate settlement clears the head shake on the same frame and preserves airborne height");
+            Check(bird.IdleAction == RavenIdleAction.None && bird.Pose.HeadStretch == 0 && bird.Pose.Beak == 0 && bird.HopHeight == height,
+                "Immediate settlement closes the bill on the same frame and preserves airborne height");
             for (int i = 0; i < 60; i++) bird.Update(dt, RavenLayout.Perch + Vector2.Right * 450);
-            Check(bird.HopHeight == 0 && bird.IdleShakeAngle == 0 && bird.BeakDirection.Dot(Vector2.Left) > .94f,
+            Check(bird.HopHeight == 0 && bird.Pose.HeadStretch == 0 && bird.BeakDirection.Dot(Vector2.Left) > .94f,
                 "An interrupted hop finishes its current landing and faces forward");
             return;
         }
@@ -47,7 +47,7 @@ internal static class BirdOfferingGazeCases
         var leftPointer = new Vector2(90, 170);
         var rightPointer = new Vector2(1750, 900);
         var timings = new RavenTimings();
-        var round = new RavenTimeline(timings, swallow, gainsLight: true);
+        var round = new RavenTimeline(timings, swallow, gainsLight: hasRewards);
         double dt = 1d / fps;
         for (int tick = 0; tick < fps; tick++)
         {
@@ -55,24 +55,30 @@ internal static class BirdOfferingGazeCases
             right.Update(dt, rightPointer);
         }
         Check(left.BeakDirection.Dot(right.BeakDirection) < 0, "Both birds were watching opposite pointers before the stake settled");
-        Vector2? release = null;
+        bool stakeSettled = false, landed = false;
         int forwardSamples = 0;
         int matched = 0;
         int resumed = 0;
         bool resumedSmoothly = false;
-        for (int tick = 0; tick * dt < round.TimeOf(RavenCue.Finish) + .65; tick++)
+        for (int tick = 0; tick * dt < round.TimeOf(RavenCue.Finish) + 1; tick++)
         {
             double t = tick * dt;
-            if (immediate || t + 1e-9 >= timings.OfferFly) round.StakeSettled();
-            bool locked = round.GazeLocked;
-            left.SetOfferingGaze(locked);
-            right.SetOfferingGaze(locked);
+            if (!stakeSettled && (immediate || t + 1e-9 >= timings.OfferFly))
+            {
+                stakeSettled = true;
+                left.SetOfferingGaze(true);
+                right.SetOfferingGaze(true);
+            }
             Vector2 from = left.Position, previousLook = left.BeakDirection;
             if (tick > 0)
             {
                 left.Update(dt, leftPointer);
                 right.Update(dt, rightPointer);
             }
+            bool locked = left.GazeLocked;
+            bool shouldLock = stakeSettled && (swallow ? !round.Finished : !landed || !left.Settled);
+            if (locked != shouldLock || right.GazeLocked != shouldLock)
+                throw new InvalidOperationException($"Offering gaze has wrong lock at {t:F3}s, {fps} fps, landed={landed}, settled={left.Settled}");
             if (locked)
             {
                 if (left.HeadWorld.Origin.DistanceTo(right.HeadWorld.Origin) > .002f
@@ -92,7 +98,7 @@ internal static class BirdOfferingGazeCases
                     forwardSamples++;
                 }
             }
-            else if (release.HasValue && left.Visible)
+            else if (landed && left.Visible)
             {
                 if (resumed++ == 0) resumedSmoothly = previousLook.Dot(left.BeakDirection) > .70f;
             }
@@ -100,27 +106,29 @@ internal static class BirdOfferingGazeCases
             {
                 RavenBirdCuesHooks.Apply(left, cue, timings);
                 RavenBirdCuesHooks.Apply(right, cue, timings);
-                if (cue == RavenCue.Drop)
+                if (cue == RavenCue.Drop && hasRewards)
                 {
                     Check(locked, "The actual release frame still uses the same forward-looking bill for both pointers");
-                    if (hasRewards)
-                    {
-                        release = left.CarryPosition;
-                        round.RewardProduced();
-                    }
+                    Check(left.CarryPosition.DistanceTo(right.CarryPosition) < .002f, "Reward delivery is independent of the pointer");
                 }
-                if (cue == RavenCue.Finish && !hasRewards)
-                    Check(locked, "Swallows and a missing reward retain scripted gaze through the last cue");
+                if (cue == RavenCue.Landed)
+                {
+                    landed = true;
+                    Check(locked, "Both feet must reach the finial before the lock can clear");
+                }
+                if (cue == RavenCue.Finish && (swallow || !reduced))
+                    Check(locked, "The lock survives to the last swallow cue or beyond the returning flight timeline");
             }
         }
-        Check(matched > fps && !round.GazeLocked && (reduced || forwardSamples > 0),
-            "The round owns its lock from the settled stake until production or completion");
-        if (release.HasValue)
+        Check(matched > fps && !left.GazeLocked && (reduced || forwardSamples > 0),
+            "The motion releases its lock once the raven settles or the swallow finishes");
+        if (!swallow)
         {
             Check(resumedSmoothly && resumed > fps / 2 && left.BeakDirection.Dot(right.BeakDirection) < 0,
                 "The next update takes the current still pointer smoothly and the two birds follow it again");
         }
-        var restored = new RavenTimeline(timings, false, true);
-        Check(!restored.GazeLocked, "A fresh or restored view inherits no gaze from the preceding round");
+        left.SetOfferingGaze(true);
+        left.ResetToPerch();
+        Check(!left.GazeLocked && left.Settled && left.Visible, "Restoring an existing reward resets the old gaze at the perch");
     }
 }

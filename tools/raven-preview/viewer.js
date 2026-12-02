@@ -28,7 +28,7 @@
   const rig = beta.rig;
   const size = [1920, 1080], itemOrigin = [590, 142];
   const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
-  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', WingFlap:'原地扑翅', DoubleHopShake:'双跳摇头', None:'栖止' };
+  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', WingFlap:'原地扑翅', DoubleHopStretch:'双跳伸颈张喙', None:'栖止' };
   const cues = { Offer:'投入', Takeoff:'起飞', Grab:'叼取', Gone:'离场', Ignite:'点烛',
     ReturnStart:'归还', Drop:'松喙', Reveal:'揭晓', Landed:'落定', Finish:'回合结束',
     SwallowVoice:'吞噬', Extinguish:'熄灯', SwapSound:'平换' };
@@ -134,14 +134,18 @@
       const a = cos*side, b = sin*side, c = -sin, d = cos;
       head = new DOMMatrix([a,b,c,d,neck[0]-a*rig.neck[0]-c*rig.neck[1],neck[1]-b*rig.neck[0]-d*rig.neck[1]]);
     }
-    if (frame.shakeAngle) {
-      const degrees = frame.shakeAngle * (mirror ? -1 : 1) * 180 / Math.PI;
+    if (frame.headStretch) {
+      const tip = transformPoint(head,rig.beak);
+      const dx = tip[0]-neck[0], dy = tip[1]-neck[1];
+      const elevation = Math.atan2(-dy, Math.abs(dx));
+      const target = Math.min(Math.PI/2,Math.max(0,elevation)+rig.stretchLift);
+      const degrees = (dx < 0 ? 1 : -1) * (target-elevation) * frame.headStretch * 180 / Math.PI;
       head = new DOMMatrix().translate(...neck).rotate(degrees).translate(-neck[0],-neck[1]).multiply(head);
     }
     if (follow) {
       if (pointer) {
         const local = transformPoint(head.inverse(),pointer);
-        const x=(local[0]-rig.eye[0]-frame.cheekShift)*rig.eyeGain, y=(local[1]-rig.eye[1])*rig.eyeGain;
+        const x=(local[0]-rig.eye[0])*rig.eyeGain, y=(local[1]-rig.eye[1])*rig.eyeGain;
         let fraction=1;
         for (const [nx,ny,clearance] of rig.limits) {
           const toward=-nx*x-ny*y;
@@ -208,7 +212,7 @@
     if (turnTime >= 0 || beta.idle[start].hopHeight <= 0) return null;
     let contact = start + 1;
     while (contact < beta.idle.length && beta.idle[contact].hopHeight > 0) contact++;
-    return beta.idle.slice(start, contact + 4);
+    return beta.idle.slice(start, contact + 1);
   }
   function paintStage(canvas, buffer, model, values, altar, time, reduced, paintObjects) {
     buildFloor(buffer,model,values,altar);

@@ -9,9 +9,8 @@ internal sealed partial class RavenStageHooks
         _rewards.ShowStake(icon, from, duration, () =>
         {
             // A queued tween may finish after a snapshot has replaced this round.
-            if (!ReferenceEquals(_timeline, timeline)) return;
-            timeline.StakeSettled();
-            if (!timeline.GazeLocked) return;
+            if (!ReferenceEquals(_timeline, timeline) || timeline.Finished
+                || !timeline.Swallow && timeline.Elapsed >= timeline.TimeOf(RavenCue.Landed)) return;
             _bird.Motion.SetOfferingGaze(true);
             _bird.QueueRedraw();
         });
@@ -44,6 +43,5 @@ internal sealed partial class RavenStageHooks
         if (plan is null) return;
         _rewards.ShowRewards(plan.Rewards, from, plan.OriginalReturn, plan.Outcome == RavenOutcome.Bonus,
             ReducedMotion, RavenFrontendConfigHooks.Current.Timings.DropFall, held);
-        if (plan.OriginalReturn is not null || plan.Rewards.Count > 0) _timeline?.RewardProduced();
     }
 }

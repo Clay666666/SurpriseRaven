@@ -43,12 +43,12 @@ var rig = new {
     limits = RavenBirdEyeHooks.Limits.Select(p => new[] {p.Inward.X,p.Inward.Y,p.Clearance}).ToArray(),
     eyeGain = RavenBirdEyeHooks.PointerGain, follow = RavenBirdGazeHooks.FollowSeconds,
     returnTime = RavenBirdGazeHooks.ReturnSeconds, centerRadius = RavenBirdGazeHooks.CenterRadius,
-    sideThreshold = RavenBirdGazeHooks.SideThreshold
+    sideThreshold = RavenBirdGazeHooks.SideThreshold, stretchLift = RavenBirdMotion.StretchLiftRadians
 };
 var turn = scene.Turn();
 var turnReplay = scene.TurnReplay();
 var flap = Clips.Gesture(idle, RavenIdleAction.WingFlap);
-var hop = Clips.Gesture(idle, RavenIdleAction.DoubleHopShake);
+var hop = Clips.Gesture(idle, RavenIdleAction.DoubleHopStretch);
 var round = scene.Round(false, false);
 var bonus = scene.Round(true, false);
 var swallow = scene.Round(false, true);

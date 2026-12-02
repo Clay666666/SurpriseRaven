@@ -48,6 +48,12 @@ internal static class BirdWingCases
         var second = new Ink();
         RavenBirdWingArtHooks.Paint(new RavenPen(first), power, far);
         RavenBirdWingArtHooks.Paint(new RavenPen(second), recovery, far);
+        foreach (var colors in new[] { first.FaceColors, second.FaceColors })
+        {
+            var featherTones = colors.Where(c => c.R > .10f).ToArray();
+            Check(featherTones.Length > 6 && featherTones.All(c => c.B > 1.40f * c.R && c.B > c.G
+                && c.B <= RavenBirdArtHooks.Sheen.B), "Both sides of the wing stay in the breast's blue-black plumage palette");
+        }
         Check(first.Polygons.Any(p => Inside(p, power.Shoulder.Lead)) &&
             second.Polygons.Any(p => Inside(p, recovery.Shoulder.Lead)), "The painted scapula covers its fixed attachment");
         Check(power.Shoulder.Lead == recovery.Shoulder.Lead && power.Elbow.Lead.DistanceTo(recovery.Elbow.Lead) <

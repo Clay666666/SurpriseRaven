@@ -40,12 +40,14 @@ internal static class RavenLayout
     ];
 
     // Take off, swoop down the left of the lamp, snatch the offering at the ring (index 4, moving
-    // right), then climb and recede into the night sky to the upper right.
+    // right), then climb to the upper right, fading at the same size as the grip.
     internal const int AwayGrab = 4;
+    private const float GrabDepth = 1.1f;
     internal static readonly RavenRoutePoint[] AwayRoute =
     [
-        new(Perch), new(new(930, 194)), new(new(800, 360), 1.04f), new(new(776, 760), 1.08f), new(new(838, 858), 1.1f),
-        new(new(990, 830), 1.06f), new(new(1130, 620), 0.86f), new(new(1225, 440), 0.6f, 0.75f), new(new(1270, 310), 0.42f, 0)
+        new(Perch), new(new(930, 194)), new(new(800, 360), 1.04f), new(new(776, 760), GrabDepth), new(new(838, 858), GrabDepth),
+        new(new(990, 830), GrabDepth, 0.88f), new(new(1130, 620), GrabDepth, 0.55f),
+        new(new(1225, 440), GrabDepth, 0.24f), new(new(1270, 310), GrabDepth, 0)
     ];
 
     // Return out of the sky from the upper left, drop the reward over the ring (index 3, moving

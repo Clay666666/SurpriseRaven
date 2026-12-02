@@ -22,9 +22,10 @@ internal sealed partial class RavenBirdMotion
     private float _travelAngle;
     private bool _hasPointer;
     private int _headSide = 1;
+    private bool _unlockGazeWhenSettled;
     internal bool GazeLocked { get; private set; }
 
-    internal Vector2 NeckWorld => Transform * (RavenBirdArtHooks.Neck + _pose.NeckOffset);
+    internal Vector2 NeckWorld => Transform * (RavenBirdArtHooks.Neck + _pose.NeckOffset + new Vector2(-2, -6) * _pose.HeadStretch);
     private int BodySide => Facing < 0 ? -1 : 1;
     private float NaturalAngle
     {
@@ -57,8 +58,20 @@ internal sealed partial class RavenBirdMotion
 
     private float WorldAngle => GazeLocked ? OfferingAngle : Mathf.LerpAngle(NaturalAngle, _aimAngle, _aimWeight);
     internal Vector2 BeakDirection => (BeakPosition - NeckWorld).Normalized();
-    internal Transform2D HeadWorld => RavenBirdGazeHooks.PlaceHead(NeckWorld, WorldAngle + IdleShakeAngle,
-        GazeLocked || _aimWeight > 0.5f ? _headSide : BodySide, Depth);
+    internal Transform2D HeadWorld
+    {
+        get
+        {
+            float angle = WorldAngle;
+            if (_pose.HeadStretch > 0)
+            {
+                float elevation = Mathf.Asin(-Mathf.Sin(angle));
+                float target = Math.Min(Mathf.Pi / 2, Math.Max(0, elevation) + StretchLiftRadians);
+                angle += (Mathf.Cos(angle) < 0 ? 1 : -1) * (target - elevation) * _pose.HeadStretch;
+            }
+            return RavenBirdGazeHooks.PlaceHead(NeckWorld, angle, GazeLocked || _aimWeight > 0.5f ? _headSide : BodySide, Depth);
+        }
+    }
 
     private float OfferingAngle
     {
@@ -82,8 +95,15 @@ internal sealed partial class RavenBirdMotion
             _travelAngle = Mathf.LerpAngle(_travelAngle, velocity.Angle(), 1 - Mathf.Exp(-dt / 0.085f));
     }
 
+    internal void LandAfterOffering()
+    {
+        Perch();
+        _unlockGazeWhenSettled = GazeLocked;
+    }
+
     internal void SetOfferingGaze(bool locked)
     {
+        _unlockGazeWhenSettled = false;
         if (GazeLocked == locked) return;
         float previous = WorldAngle;
         GazeLocked = locked;
@@ -92,7 +112,6 @@ internal sealed partial class RavenBirdMotion
         if (locked)
         {
             if (IdleAction != RavenIdleAction.None) EndIdle();
-            _pose.HeadShake = 0;
             _aimWeight = 0;
             _headSide = BodySide;
             PupilOffset = OfferingEyeOffset();
@@ -127,6 +146,7 @@ internal sealed partial class RavenBirdMotion
 
     private void UpdateGaze(float dt, Vector2? pointer)
     {
+        if (_unlockGazeWhenSettled && Settled) SetOfferingGaze(false);
         if (GazeLocked)
         {
             float x = Mathf.Cos(OfferingAngle);
@@ -163,8 +183,7 @@ internal sealed partial class RavenBirdMotion
             Position += (naturalTip - BeakPosition) * grip;
         }
         Vector2? eyeTarget = pointer ?? (Flying && _contactAt >= 0 ? (_landing ? RavenLayout.Altar : OfferingCenter) : null);
-        var eyeSocket = HeadWorld.TranslatedLocal(Vector2.Right * RavenBirdEyeHooks.CheekShift(_pose.HeadShake));
-        var desired = RavenBirdEyeHooks.Offset(eyeSocket, eyeTarget);
+        var desired = RavenBirdEyeHooks.Offset(HeadWorld, eyeTarget);
         PupilOffset = PupilOffset.Lerp(desired, 1 - Mathf.Exp(-dt / 0.038f));
     }
 }

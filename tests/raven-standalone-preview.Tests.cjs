@@ -48,7 +48,7 @@ for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swa
             "The head must remain rigid through body turns and flight");
         if (["idle","turn","turnReplay","flap","hop"].includes(clip)) {
             const foot = point(frame.matrix,rig.localFoot);
-            assert.ok(frame.hopHeight === 0 || frame.action === "DoubleHopShake");
+            assert.ok(frame.hopHeight === 0 || frame.action === "DoubleHopStretch");
             assert.ok(Math.hypot(foot[0]-rig.foot[0],foot[1]+frame.hopHeight-rig.foot[1])<.001,"Feet drifted off the recorded jump arc");
             assert.ok(frame.head.length && frame.pupil.length && frame.body.length,"Incomplete perched silhouette");
         }
@@ -59,18 +59,37 @@ for (const clip of ["idle","turn","turnReplay","flap","hop","round","bonus","swa
         }
     }
 }
-assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["DoubleHopShake","Listen","None","Preen","ShiftFoot","WingFlap"]);
+assert.deepEqual([...new Set(beta.idle.map(f=>f.action))].sort(), ["DoubleHopStretch","Listen","None","Preen","ShiftFoot","WingFlap"]);
 assert.ok(beta.flap[0].action === "None" && beta.flap.at(-1).action === "None" &&
     beta.flap.some(frame=>frame.action === "WingFlap" && frame.wing.length), "Missing grounded wing opening and recovery");
+const downstrokes = [];
+for (let i = 1; i < beta.flap.length-1; i++) {
+    const f = beta.flap[i];
+    if (f.wingSpread > .5 && f.wingLift < -.4 &&
+        f.wingLift < beta.flap[i-1].wingLift && f.wingLift <= beta.flap[i+1].wingLift)
+        downstrokes.push(f.wingLift);
+}
+assert.equal(downstrokes.length,2);
+assert.ok(downstrokes[1] > downstrokes[0]+.1, "The second downstroke is smaller");
+assert.equal(beta.flap.at(-1).wingSpread,0);
 let hops = 0, contacts = 0, airborne = false;
+let stretches = 0, stretching = false;
 for (const f of beta.hop) {
     if (f.hopHeight > 0 && !airborne) hops++;
     if (f.hopHeight === 0 && airborne) contacts++;
     airborne = f.hopHeight > 0;
-    if (f.shakeAngle !== 0) assert.ok(contacts === 2 && !airborne);
+    if (f.headStretch > 0 || f.beakOpen > 0) assert.ok(contacts === 2 && !airborne, "Finish both landings before stretching");
+    if (f.headStretch > .1 && !stretching) stretches++;
+    stretching = f.headStretch > .1;
 }
 assert.equal(hops,2); assert.equal(contacts,2);
-assert.ok(beta.hop.some(f=>f.shakeAngle<-.04) && beta.hop.some(f=>f.shakeAngle>.04));
+assert.equal(stretches,1);
+assert.ok(beta.hop.some(f=>f.headStretch > .5 && f.beakOpen > .5));
+assert.equal(beta.hop.at(-1).beakOpen,0);
+for (const [clip,action,seconds] of [[beta.hop,"DoubleHopStretch",.90],[beta.flap,"WingFlap",.72]]) {
+    const active = clip.filter(f=>f.action === action).length;
+    assert.ok(Math.abs(active/beta.fps-seconds) <= 1/beta.fps, "Gesture duration: "+action);
+}
 for (const name of ["turnReplay","flap","hop","round","bonus"])
     assert.ok(page.includes('<option value="'+name+'">'), "Missing selectable playback: "+name);
 for (const [mode,count] of [["round",1],["bonus",4],["reduced",4]]) {
@@ -79,10 +98,26 @@ for (const [mode,count] of [["round",1],["bonus",4],["reduced",4]]) {
     const settledFrame = mode === "reduced" ? 0 : Math.ceil(beta.offerFly * beta.fps - 1e-7);
     assert.equal(firstLock,settledFrame,"Lock on the first sampled frame showing a settled offering: "+mode);
     assert.ok(firstLock < release);
-    assert.ok(clip.slice(firstLock,release+1).every(f=>f.bird.gazeLocked), "Gaze until the reward is produced: "+mode);
-    assert.ok(clip.slice(release+1).every(f=>!f.bird.gazeLocked), "Pointer available after release: "+mode);
+    const landed = clip.findIndex(f=>f.cue==="Landed");
+    const unlocked = clip.findIndex((f,i)=>i>firstLock && !f.bird.gazeLocked);
+    assert.ok(release < landed && unlocked >= landed, "Stay on the return path after releasing the reward: "+mode);
+    if (mode !== "reduced") assert.ok(unlocked > landed, "Fold the wings on the lamp before watching the pointer");
+    assert.ok(clip.slice(firstLock,unlocked).every(f=>f.bird.gazeLocked));
+    assert.ok(clip.slice(unlocked).every(f=>!f.bird.gazeLocked));
 }
-assert.ok(beta.round.some(f=>f.items.some(i=>i.held)), "The raven carries the actual sampled relic");
+for (const mode of ["round","bonus","swallow"]) {
+    const clip = beta[mode], gone = clip.findIndex(f=>f.cue==="Gone");
+    const departure = clip.slice(0,gone).filter(f=>f.items.some(i=>i.held));
+    assert.ok(departure.length > beta.fps && departure[0].bird.alpha > .98 && departure.at(-1).bird.alpha < .05);
+    const depth = f => Math.hypot(f.bird.headMatrix[0],f.bird.headMatrix[1]);
+    for (const [i, f] of departure.entries()) {
+        const held = f.items.find(item=>item.held);
+        assert.deepEqual(held.scale, departure[0].items.find(item=>item.held).scale, "Constant carried relic scale");
+        assert.ok(Math.abs(depth(f)-depth(departure[0])) < .0001, "Constant raven size after the grip");
+        assert.equal(held.alpha, f.bird.alpha);
+        if (i) assert.ok(f.bird.alpha <= departure[i-1].bird.alpha, "Fade continuously on departure");
+    }
+}
 assert.ok(beta.swallow.some(f=>f.bird.gazeLocked && f.cue==="Extinguish") &&
     !beta.swallow.at(-1).bird.gazeLocked, "Swallow ends the lock at the end of its round");
 if (pack.before !== null) assert.ok(poses(pack.before).still.length);

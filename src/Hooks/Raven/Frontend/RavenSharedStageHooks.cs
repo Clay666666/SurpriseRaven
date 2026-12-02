@@ -22,7 +22,6 @@ internal sealed partial class RavenStageHooks
         _plan = null;
         WaitingForSharedDrop = false;
         _rewards.Clear();
-        _bird.Motion.SetOfferingGaze(false);
         _bird.ResetToPerch();
     }
 

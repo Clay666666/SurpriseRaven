@@ -5,7 +5,8 @@ using static RavenPreview.Drawing;
 
 namespace RavenPreview;
 
-internal sealed record BirdFrame(int[] body, int[] head, int[] pupil, int[] wing, float[] matrix, float shakeAngle, float hopHeight, float cheekShift,
+internal sealed record BirdFrame(int[] body, int[] head, int[] pupil, int[] wing, float[] matrix, float headStretch, float hopHeight,
+    float beakOpen, float wingLift, float wingSpread,
     float[] headMatrix, float[] eyeOffset, float lid, float grip, float alpha, string action, bool gazeLocked);
 internal sealed record ItemFrame(int kind, float[] at, float[] scale, float alpha, bool held = false);
 
@@ -20,21 +21,20 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
     private BirdFrame Bird(RavenBirdMotion bird, bool recordGaze = false)
     {
         var pose = bird.Pose;
-        float cheekShift = RavenBirdEyeHooks.CheekShift(pose.HeadShake);
         int[] body = [], head = [], pupil = [], wing = [];
         if (bird.Visible)
         {
             body = draw.Layer(p => RavenBirdArtHooks.PaintBody(p, pose));
             wing = draw.Layer(p => RavenBirdArtHooks.PaintNearWing(p, pose));
             var full = draw.Layer(p => RavenBirdArtHooks.PaintHead(p, pose, Vector2.Zero));
-            var eye = draw.Layer(p => RavenBirdEyeHooks.Paint(p.At(Vector2.Right * cheekShift), pose.Blink, Vector2.Zero));
+            var eye = draw.Layer(p => RavenBirdEyeHooks.Paint(p, pose.Blink, Vector2.Zero));
             if (!full.AsSpan(full.Length-eye.Length).SequenceEqual(eye))
                 throw new InvalidOperationException("The exported head and open eye must use the same painted eye geometry.");
             // The aperture follows the head. The remaining eye shapes translate within it.
             pupil = eye[1..];
             head = full[..^pupil.Length];
         }
-        return new(body, head, pupil, wing, Matrix(bird.Transform), bird.IdleShakeAngle, bird.HopHeight, cheekShift,
+        return new(body, head, pupil, wing, Matrix(bird.Transform), pose.HeadStretch, bird.HopHeight, pose.Beak, pose.PerchWingLift, pose.WingSpread,
             Matrix(recordGaze || bird.GazeLocked ? bird.HeadWorld : bird.NaturalHeadWorld), Point(bird.PupilOffset),
             1 - .88f * pose.Blink, bird.GrabAnchorWeight, N(bird.Alpha), bird.IdleAction.ToString(), bird.GazeLocked);
     }
@@ -109,7 +109,7 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
         var candles = Enumerable.Range(0, 10).Select(i => RavenCandleLight.Steady(RavenCandleLightHooks.IsLit(i, 3))).ToArray();
         int lights = 3, carry = 0;
         bool stake = true;
-        bool releaseFramePending = false;
+        bool stakeSettled = false;
         double drop = -1, extinguish = -1;
         Vector2 release = default;
         float heldWidth = 56;
@@ -118,8 +118,11 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
         for (int tick = 0; tick*Dt < timeline.TimeOf(RavenCue.Finish) + .7; tick++)
         {
             double t = tick * Dt;
-            if (reduced || t + 1e-9 >= timings.OfferFly) timeline.StakeSettled();
-            bird.SetOfferingGaze(timeline.GazeLocked || releaseFramePending);
+            if (!stakeSettled && (reduced || t + 1e-9 >= timings.OfferFly))
+            {
+                bird.SetOfferingGaze(true);
+                stakeSettled = true;
+            }
             if (tick > 0) bird.Update(Dt);
             foreach (var cue in timeline.Advance(tick == 0 ? 0 : Dt))
             {
@@ -132,12 +135,9 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
                     case RavenCue.ReturnStart: carry = bonus ? 1 : 2; break;
                     case RavenCue.Drop:
                         carry = 0; drop = t; release = bird.CarryPosition; heldWidth = 56 * bird.Depth;
-                        timeline.RewardProduced();
-                        releaseFramePending = true;
                         break;
                     case RavenCue.Ignite: lights = 4; break;
                     case RavenCue.Extinguish: lights = -1; extinguish = t; break;
-                    case RavenCue.Finish when swallow: releaseFramePending = true; break;
                 }
             }
             for (int i = 0; i < candles.Length; i++)
@@ -171,7 +171,6 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
                 return new[] { N(c.Flame), N(c.Heat), N(smoke.Opacity), N((float)smoke.Frame), N(smoke.Scale.X), N(smoke.Scale.Y) };
             }).ToArray();
             frames.Add(new { bird = Bird(bird), items, light, cue = cueName, t = N((float)t) });
-            releaseFramePending = false;
         }
         return frames.ToArray();
     }

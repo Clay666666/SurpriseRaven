@@ -9,7 +9,7 @@ internal struct RavenBirdPose
     internal float PerchTurn, WingSpread, PerchWingLift, WingDrive;
     internal float WingFacing;
     internal Vector2 NeckOffset;
-    internal float HeadShake;
+    internal float HeadStretch;
     internal Transform2D GripToBody;
 }
 
@@ -99,14 +99,12 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(-59, -29), new(-55, -26), new(-53, -19), new(-57, -21)], CandleRim);
         pen.Stroke(Head, Ink, 2.8f, true);
 
-        // A turn towards the camera shortens the bill in profile while its root stays on the cheek.
-        var muzzle = pen.With(MuzzleTransform(pose.HeadShake));
-        var jaw = muzzle.Around(new Vector2(-71, -40.4f), -0.42f * pose.Beak);
+        var jaw = pen.Around(new Vector2(-71, -40.4f), -0.42f * pose.Beak);
         jaw.Ink(Mandible, new Color(0.27f, 0.24f, 0.26f), 2.3f);
         jaw.Fill([new(-98, -40), new(-84, -37), new(-73, -37), new(-83, -35)], CandleRim);
-        muzzle.Ink(Bill, new Color(0.19f, 0.20f, 0.26f), 2.9f);
-        muzzle.Fill([new(-102, -44), new(-94, -50), new(-83, -53), new(-72, -53), new(-77, -49), new(-89, -49)], Sheen);
-        muzzle.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
+        pen.Ink(Bill, new Color(0.19f, 0.20f, 0.26f), 2.9f);
+        pen.Fill([new(-102, -44), new(-94, -50), new(-83, -53), new(-72, -53), new(-77, -49), new(-89, -49)], Sheen);
+        pen.Fill([new(-80, -48), new(-76, -50), new(-72, -50), new(-75, -47)], Ink);
         pen.Fill([new(-72, -55), new(-59, -59), new(-50, -55), new(-57, -50), new(-67, -48),
             new(-76, -45), new(-71, -50), new(-77, -49)], Shadow);
         // Short nasal bristles break the hard seam where the cheek overlaps the bill.
@@ -114,20 +112,11 @@ internal static class RavenBirdArtHooks
         pen.Stroke([new(-69, -52.3f), new(-73.4f, -51.5f), new(-78.5f, -49.4f)], bristle, 1.2f);
         pen.Stroke([new(-70, -49.6f), new(-74, -47.4f), new(-77, -46.1f)], bristle, 0.95f);
         // The orbital ridge and lower cheek catch different sides of the lamp light.
-        var cheek = pen.At(Vector2.Right * RavenBirdEyeHooks.CheekShift(pose.HeadShake));
-        cheek.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
-        cheek.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
+        pen.Stroke([new(-73, -56.5f), new(-69, -58.2f), new(-63, -58.4f), new(-59, -57.1f)], Indigo, 1.5f);
+        pen.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
             CandleRim.Darkened(0.22f), 1.1f);
         pen.Stroke([new(-54, -43.5f), new(-49, -46.1f), new(-45, -45.4f)], Indigo, 1.35f);
-        RavenBirdEyeHooks.Paint(cheek, pose.Blink, pupilOffset);
-    }
-
-    internal static Transform2D MuzzleTransform(float shake)
-    {
-        if (shake == 0) return Transform2D.Identity;
-        var hinge = new Vector2(-69, -46);
-        var along = new Vector2(1 - 0.46f * Mathf.Abs(shake), 0.19f * shake);
-        return new Transform2D(along, Vector2.Down, hinge) * new Transform2D(0, -hinge);
+        RavenBirdEyeHooks.Paint(pen, pose.Blink, pupilOffset);
     }
 
     private static readonly (Vector2 Tucked, Vector2 Standing)[] Toes =
