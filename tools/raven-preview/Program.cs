@@ -34,6 +34,7 @@ const string variable = "before";
 #else
 var altars = Enumerable.Range(0, 4).Select(i => draw.Layer(pen => RavenSacrificeArtHooks.Paint(
     pen.At(RavenLayout.Altar), RavenSacrificeArtHooks.Radius, i is 1 or 2, i == 2, i == 3 ? 1 : 0))).ToArray();
+var groundLights = new[] { 6, 7 }.Select(index => draw.Layer(pen => RavenCandleLightHooks.GroundReflection(pen, index, 1))).ToArray();
 var scene = new Clips(draw, timings);
 var idle = scene.Idle();
 var rig = new {
@@ -45,13 +46,16 @@ var rig = new {
     sideThreshold = RavenBirdGazeHooks.SideThreshold
 };
 var turn = scene.Turn();
+var turnReplay = scene.TurnReplay();
+var flap = Clips.WingFlap(idle);
 var round = scene.Round(false, false);
 var bonus = scene.Round(true, false);
 var swallow = scene.Round(false, true);
 var reduced = scene.Round(true, false, reduced: true);
-object data = new { lamp, candles, altars, altar = Drawing.Point(RavenLayout.Altar),
+static float[] Bounds(Rect2 r) => [r.Position.X, r.Position.Y, r.Size.X, r.Size.Y];
+object data = new { lamp, candles, altars, groundLights, ground = Bounds(RavenLayout.Ground(RavenStyleHooks.Design)), stairs = Bounds(RavenLayout.Stairs), altar = Drawing.Point(RavenLayout.Altar),
     radius = Drawing.Point(RavenSacrificeArtHooks.Radius), perch = Drawing.Point(RavenLayout.Perch),
-    idle, rig, turn, round, bonus, swallow, reduced, fps = Clips.Fps, shapes = draw.Shapes };
+    idle, rig, turn, turnReplay, flap, round, bonus, swallow, reduced, fps = Clips.Fps, shapes = draw.Shapes };
 const string variable = "beta";
 #endif
 using var buffer = new MemoryStream();
@@ -66,6 +70,6 @@ var initialCandles = candles.Select((candle, i) =>
     bool lit = RavenCandleLightHooks.IsLit(i, 3);
     return new FirstFrame.Candle(candle.levels[lit ? 15 : 0], candle.wick, candle.size, lit);
 }).ToArray();
-FirstFrame.Write(Path.Combine(Path.GetDirectoryName(output)!, "first-frame.svg"), draw, lamp, altars[1], initialCandles, idle[0]);
+FirstFrame.Write(Path.Combine(Path.GetDirectoryName(output)!, "first-frame.svg"), draw, lamp, groundLights, altars[1], initialCandles, idle[0]);
 #endif
 Console.WriteLine($"{variable}: {draw.Shapes.Count} unique drawing operations, {buffer.Length:N0} compressed bytes -> {output}");

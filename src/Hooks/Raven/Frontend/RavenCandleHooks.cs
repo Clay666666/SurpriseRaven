@@ -99,6 +99,7 @@ internal sealed partial class RavenCandleHooks : Control
     internal int Index { get; }
     internal bool Lit { get; private set; }
     internal bool Smoking => _smokeAge >= 0;
+    internal float FlameStrength => _light.Flame;
     internal bool ReducedMotion { get; set; }
 
     internal void SetLit(bool lit, bool animate)

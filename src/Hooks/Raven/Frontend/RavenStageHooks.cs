@@ -15,6 +15,7 @@ internal sealed partial class RavenStageHooks : Control
     private readonly bool _shared;
     private readonly Control _canvas = new() { Name = "Canvas", Size = Design, MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<RavenCandleHooks> _candles = [];
+    private readonly RavenLampArtHooks _lamp = new();
     private readonly RavenRewardsHooks _rewards;
     private readonly RavenBirdHooks _bird = new();
     private readonly Control _fx = new() { Name = "Fx", Size = Design, MouseFilter = MouseFilterEnum.Ignore };
@@ -35,7 +36,19 @@ internal sealed partial class RavenStageHooks : Control
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddBackdrop();
-        _canvas.AddChild(new RavenLampArtHooks());
+        Control ground = RavenAssetsHooks.Texture("tex.ground") is { } stone
+            ? new TextureRect
+            {
+                Texture = stone, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = TextureFilterEnum.LinearWithMipmaps
+            }
+            : new ColorRect { Color = new Color(0.14f, 0.15f, 0.18f) };
+        ground.Name = "StoneGround";
+        ground.MouseFilter = MouseFilterEnum.Ignore;
+        ground.AnchorTop = RavenLayout.GroundStart;
+        ground.AnchorRight = ground.AnchorBottom = 1;
+        AddChild(ground);
+        _canvas.AddChild(_lamp);
         if (shared) _canvas.AddChild(new RavenCampPartyHooks(player.RunState));
         _canvas.AddChild(SacrificeTarget);
         for (int i = 0; i < RavenLayout.Candles.Length; i++)
@@ -114,6 +127,7 @@ internal sealed partial class RavenStageHooks : Control
             candle.ReducedMotion = ReducedMotion;
             candle.Update(_time, delta);
         }
+        _lamp.SetGroundLight(new(_candles[6].FlameStrength, _candles[7].FlameStrength));
         _bird.Update(_time, delta, IsVisibleInTree() && _canInteract());
         _rewards.Update(_time);
         if (_timeline is not null && _plan is { } plan)

@@ -12,7 +12,7 @@ SurpriseRaven adds a relic exchange to *Slay the Spire 2*. When you obtain a qua
 
 **0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks and isolated headless tests on stable 0.111.1 and public-beta 0.114.0. Manual GUI validation is pending.
 
-**0.4.9-beta1** lets the raven follow the pointer through a full circle. Keep the pointer behind the perched bird for about 1.2 seconds and it steps around, keeping its grip centered on the lamp in either stance. In solo and shared visits the bird picks up the offering from a bronze-rimmed stone dish and releases rewards from its beak. Run `tools/preview-raven.ps1` in the development checkout to open the scene in a local browser. [Full-circle tracking and offline checks](docs/plans/raven-perch-and-full-circle-gaze.md)
+**0.4.9-beta1** lets the raven follow the pointer through a full circle. Leave the pointer behind it for about 1.2 seconds and it steps around on the lamp. It sometimes spreads and beats its wings while perched. A gold ring marks the offering spot in the slate floor. In solo and shared visits, the raven swoops down to grasp the relic and releases rewards from its beak. Run `tools/preview-raven.ps1` to generate a standalone browser preview with frame-by-frame playback. [Stage and animation checks](docs/plans/raven-beta1-stone-and-motion.md)
 
 **The 0.4.9 development build adds shared multiplayer visits.** The first player to start a drag can offer one of their own relics. They can take the reward or pass it to their teammates. If multiple teammates want it, the chest uses rock-paper-scissors to decide. A bonus draft awards one relic, and the contributor keeps their original. A disconnected contributor has 30 seconds to reconnect before teammates can roll.
 

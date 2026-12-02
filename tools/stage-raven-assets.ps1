@@ -30,8 +30,13 @@ foreach ($asset in @($spec.assets)) {
     if ($asset.kind -notin 'png', 'webp', 'wav', 'mp3') { throw "Unsupported raven asset kind: $($asset.kind)" }
     if ([IO.Path]::GetExtension($target) -cne ".$($asset.kind)") { throw "Raven asset target extension does not match its kind: $id" }
     $ids[$id] = [string]$asset.kind; $targets[$target] = $true
-    $source = [IO.Path]::GetFullPath((Join-Path $SourceDir ([string]$asset.source)))
-    if (-not $source.StartsWith($SourceDir + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Raven asset escapes the source directory: $id" }
+    $assetRoot = $SourceDir
+    if ($asset.PSObject.Properties.Name -contains 'origin') {
+        if ($asset.origin -ne 'project') { throw "Unsupported raven asset origin: $($asset.origin)" }
+        $assetRoot = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($SpecPath))
+    }
+    $source = [IO.Path]::GetFullPath((Join-Path $assetRoot ([string]$asset.source)))
+    if (-not $source.StartsWith($assetRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Raven asset escapes the source directory: $id" }
     if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing raven asset $id`: $source" }
     $bytes = [IO.File]::ReadAllBytes($source)
     $entry = [ordered]@{ id = $id; path = $target; kind = [string]$asset.kind; size = $bytes.Length }

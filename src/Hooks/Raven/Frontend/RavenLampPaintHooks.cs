@@ -3,7 +3,7 @@ using static SurpriseRaven.Hooks.Raven.RavenStyleHooks;
 
 namespace SurpriseRaven.Hooks.Raven;
 
-// Inked wrought iron and folded copper, on the original stone platform. Both renderers use this geometry.
+// Inked wrought iron and folded copper. Both renderers use this geometry.
 internal static class RavenLampPaintHooks
 {
     internal const float GlassTop = 342, GlassBottom = 436;
@@ -27,8 +27,6 @@ internal static class RavenLampPaintHooks
 
     internal static void Paint(RavenPen pen)
     {
-        Platform(pen);
-        foreach (var (half, top, bottom) in Steps) Step(pen, half, top, bottom);
         var post = pen.At(new Vector2(960, 0));
         Mast(post);
         foreach (int side in new[] { -1, 1 })
@@ -65,24 +63,10 @@ internal static class RavenLampPaintHooks
         window.Stroke([new(-19, 82), new(-8, 89)], Worn, 1.6f);
     }
 
-    private static void Platform(RavenPen pen)
+    // Keep the independent lamp silhouette supported if optional media cannot be decoded.
+    internal static void PlainSteps(RavenPen pen)
     {
-        var rim = Ellipse(new Vector2(960, 905), 720, 128);
-        pen.Ramp(rim, new Color(0.23f, 0.24f, 0.28f), new Color(0.08f, 0.09f, 0.12f), new Vector2(0, 777), new Vector2(0, 1033));
-        pen.Stroke(rim, Ink, 5);
-        pen.Stroke(Ellipse(new Vector2(960, 905), 714, 122, 40, Mathf.Pi + 0.2f, Mathf.Tau - 0.2f), new Color(Moon, 0.16f), 3);
-        pen.Fill(Ellipse(new Vector2(960, 896), 690, 112), new Color(0.15f, 0.16f, 0.19f));
-        pen.Glow(new Vector2(960, 880), new Vector2(620, 98), new Color(0.29f, 0.3f, 0.34f), 40);
-        // Flagstones: a concentric groove and radial seams, each with a faint lit lower edge.
-        pen.Stroke(Ellipse(new Vector2(960, 900), 590, 90, 64), new Color(0, 0, 0, 0.2f), 2);
-        pen.Stroke(Ellipse(new Vector2(960, 902), 590, 90, 64, 0.15f, Mathf.Pi - 0.15f), new Color(0.45f, 0.46f, 0.52f, 0.1f), 1.5f);
-        for (int i = -5; i <= 5; i++)
-        {
-            var seam = Seam(new Vector2(960 + i * 118, 800), new Vector2(960 + i * 150, 1010));
-            pen.Stroke(seam, new Color(0, 0, 0, 0.22f), 2);
-            pen.Stroke([seam[0] + new Vector2(2, 0), seam[1] + new Vector2(2, 0)], new Color(0.45f, 0.46f, 0.52f, 0.1f), 1.5f);
-        }
-        pen.Stroke(Ellipse(new Vector2(960, 896), 690, 112, 64, 0.1f, Mathf.Pi - 0.1f), new Color(Moon, 0.13f), 3);
+        foreach (var (half, top, bottom) in Steps) Step(pen, half, top, bottom);
     }
 
     private static void Step(RavenPen pen, float half, float top, float bottom)
@@ -152,14 +136,6 @@ internal static class RavenLampPaintHooks
         p.Ink([new(-31, 79), new(-17, 89), new(-8, 94), new(8, 94), new(17, 89), new(31, 79), new(26, 96), new(8, 107), new(0, 122), new(-8, 107), new(-26, 96)], Iron, 4);
         p.Fill([new(-26, 86), new(-14, 94), new(-4, 97), new(7, 97), new(23, 89), new(19, 95), new(0, 103), new(-23, 94)], Copper);
         p.Fill([new(-6, 106), new(1, 104), new(-1, 115)], Patina);
-    }
-
-    // Clips a seam to the platform top (inner ellipse) so it never runs onto the rim or the sky.
-    private static Vector2[] Seam(Vector2 a, Vector2 b)
-    {
-        Vector2 k = new(1 / 682f, 1 / 106f), p = (a - new Vector2(960, 896)) * k, d = (b - a) * k;
-        float qa = d.Dot(d), qb = 2 * p.Dot(d), disc = Mathf.Sqrt(Mathf.Max(0, qb * qb - 4 * qa * (p.Dot(p) - 1)));
-        return [a.Lerp(b, Mathf.Max(0, (-qb - disc) / (2 * qa))), a.Lerp(b, Mathf.Min(1, (-qb + disc) / (2 * qa)))];
     }
 
     private static Vector2[] Box(float half, float top, float bottom) =>

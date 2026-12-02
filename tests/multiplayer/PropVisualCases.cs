@@ -7,6 +7,14 @@ internal static class PropVisualCases
     internal static void Run()
     {
         CheckAltar();
+        foreach (var viewport in new Vector2[] { new(1280,720), new(1920,1080), new(1680,1050),
+            new(1920,1200), new(1920,1440), new(1440,1080), new(2560,1080) })
+        {
+            var ground = RavenLayout.Ground(viewport);
+            Check(ground.Position.X == 0 && ground.End.IsEqualApprox(viewport)
+                && Mathf.IsEqualApprox(ground.Size.Y, viewport.Y / 3),
+                $"Stone covers both lower corners and the bottom third at {viewport}");
+        }
         foreach (int fps in new[] { 30, 60, 144 }) CheckLight(fps);
         foreach (int count in new[] { 0, 3, 6 })
         {
@@ -16,6 +24,11 @@ internal static class PropVisualCases
                 "The progress lights precede the same four permanent lights");
         }
         var reflection = new PaintCounts();
+        RavenCandleLightHooks.GroundReflection(new RavenPen(reflection), 6, 0);
+        Check(reflection.Ops == 0, "Extinguished brass stands leave cool stone in front of the altar");
+        RavenCandleLightHooks.GroundReflection(new RavenPen(reflection), 6, 1);
+        Check(reflection.Shades > 0, "Brass lamps spill warm light onto the foreground stones");
+        reflection = new PaintCounts();
         RavenCandleLightHooks.StoneReflection(new RavenPen(reflection), 0);
         Check(reflection.Ops == 0, "Dark pillars cast no warm reflection on a cold stone step");
         RavenCandleLightHooks.StoneReflection(new RavenPen(reflection), 1);
@@ -59,7 +72,7 @@ internal static class PropVisualCases
                 Vector2 inside = toViewport.AffineInverse() * (toViewport * (edge * 0.99f));
                 Vector2 outside = toViewport.AffineInverse() * (toViewport * (edge * 1.01f));
                 if (!RavenSacrificeArtHooks.Contains(inside, radius) || RavenSacrificeArtHooks.Contains(outside, radius))
-                    throw new InvalidOperationException("Visible copper lip and drop boundary diverged");
+                    throw new InvalidOperationException("The engraved outer ring and drop boundary diverged");
             }
             Check(RavenSacrificeArtHooks.Contains(Vector2.Zero, radius) && !RavenSacrificeArtHooks.Contains(radius, radius),
                 "The altar accepts its center and rejects the rectangular corner under page scaling");
@@ -72,7 +85,7 @@ internal static class PropVisualCases
         }
         int closed = Count(false, false, 0), ready = Count(true, false, 0), hot = Count(true, true, 0);
         Check(closed > 0 && ready > closed && hot > ready && Count(false, true, 0) == closed,
-            "A quiet plate remains visible; only an available plate reacts to drag hover");
+            "The engraving remains visible and only an available ring reacts to drag hover");
         Check(Count(false, false, 1) > closed, "An accepted offering remains visible after input closes");
     }
 

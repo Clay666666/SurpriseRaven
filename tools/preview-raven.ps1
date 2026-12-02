@@ -51,10 +51,11 @@ $data = [ordered]@{
     beta = [IO.File]::ReadAllText((Join-Path $work 'beta.b64'))
 }
 if ($hasBaseline) { $data.before = [IO.File]::ReadAllText((Join-Path $work 'before.b64')) }
-foreach ($id in @('sky','smoke','flame')) {
+foreach ($id in @('sky','smoke','flame','ground','stairs')) {
     $entry = $spec.assets | Where-Object id -eq "tex.$id"
-    $asset = Join-Path $RavenAssetsDir $entry.source
-    $mime = if ($id -eq 'sky') { 'image/webp' } else { 'image/png' }
+    $sourceDir = if ($entry.origin -eq 'project') { Join-Path $root 'assets/raven' } else { $RavenAssetsDir }
+    $asset = Join-Path $sourceDir $entry.source
+    $mime = 'image/' + $entry.kind
     $data[$id] = "data:$mime;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($asset))
 }
 $template = [IO.File]::ReadAllText((Join-Path $tool 'index.html'))
@@ -63,7 +64,8 @@ $scripts = foreach ($name in @('flames.js','viewer.js')) {
     '<script>' + $source + '</script>'
 }
 $embedded = '<script id="raven-data" type="application/json">' + ($data | ConvertTo-Json -Compress) + '</script>'
-$still = [IO.File]::ReadAllText((Join-Path $work 'first-frame.svg')).Replace('__RAVEN_SKY__', $data.sky)
+$still = [IO.File]::ReadAllText((Join-Path $work 'first-frame.svg'))
+foreach ($id in @('sky','ground','stairs')) { $still = $still.Replace('__RAVEN_' + $id.ToUpperInvariant() + '__', $data[$id]) }
 $template = $template.Replace('<!-- RAVEN_FIRST_FRAME -->', $still)
 $page = $template.Replace('<!-- RAVEN_PREVIEW -->', $embedded + [Environment]::NewLine + ($scripts -join [Environment]::NewLine))
 $destination = Join-Path $output 'index.html'

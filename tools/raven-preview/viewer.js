@@ -10,10 +10,14 @@
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
   }
-  const sky = new Image();
-  sky.src = assets.sky;
-  const [beta, before, flame] = await Promise.all([unpack(assets.beta), unpack(assets.before),
-    prepareRavenFlames(assets), sky.decode()]);
+  async function loadImage(url) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return image;
+  }
+  const [beta, before, flame, sky, ground, stairs] = await Promise.all([unpack(assets.beta), unpack(assets.before),
+    prepareRavenFlames(assets), loadImage(assets.sky), loadImage(assets.ground), loadImage(assets.stairs)]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
   let pointer = null, dragging = false, dropped = null, facing = 1, behind = 0;
@@ -22,7 +26,7 @@
   const rig = beta.rig;
   const size = [1920, 1080], itemOrigin = [590, 142];
   const crops = { stage:[0,0,...size], bird:[565,48,800,450], altar:[480,540,960,540] };
-  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', None:'栖止' };
+  const names = { Listen:'侧头聆听', ShiftFoot:'换爪', Preen:'理肩羽', WingFlap:'原地扑翅', None:'栖止' };
   const cues = { Offer:'投入', Takeoff:'起飞', Grab:'叼取', Gone:'离场', Ignite:'点烛',
     ReturnStart:'归还', Drop:'松喙', Reveal:'揭晓', Landed:'落定', Finish:'回合结束',
     SwallowVoice:'吞噬', Extinguish:'熄灯', SwapSound:'平换' };
@@ -68,6 +72,15 @@
     const vignette = c.createRadialGradient(960,480,210,960,480,1120);
     vignette.addColorStop(0,'#12102336'); vignette.addColorStop(1,'#080919eb');
     c.fillStyle = vignette; c.fillRect(0,0,...size);
+    if (!old) {
+      c.drawImage(ground, ...model.ground);
+      model.groundLights.forEach((layer,i) => {
+        c.globalAlpha = Math.round(values[6+i][0]*3)/3;
+        if (c.globalAlpha) drawLayer(c,model,layer);
+      });
+      c.globalAlpha = 1;
+      c.drawImage(stairs, ...model.stairs);
+    }
     drawLayer(c,model,model.lamp);
     if (!old) drawLayer(c,model,model.altars[altar]);
     for (let i=0; i<levels.length; i++) drawLayer(c,model,model.candles[i].levels[levels[i]]);
@@ -202,7 +215,10 @@
       const i = Math.min(clip.length-1,Math.floor(elapsed*beta.fps+1e-5)), f = clip[i];
       time = i/beta.fps;
       seek.value = i; id('time').value = time.toFixed(2)+' 秒';
-      if (mode === 'idle') [pose,mirror,label] = perchPose(dt,f);
+      if (mode === 'idle' || mode === 'flap' || mode === 'turnReplay') {
+        pose = f;
+        label = mode === 'turnReplay' ? '换爪转身' : names[f.action];
+      }
       else {
         pose = f.bird; label = cues[f.cue] || f.cue; values = f.light; items = f.items;
         altar = time <= .42 ? 3 : 0;
@@ -236,7 +252,7 @@
     const free = selector.value === 'free';
     id('freeControls').hidden = !free; id('transport').hidden = free;
     if (!free) seek.max = beta[selector.value].length-1;
-    id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。拖动左上方吊坠到灯下石盘可试投。' : '可移动指针观察回放中的渡鸦；暂停或拖动进度条可逐帧查看。';
+    id('hint').textContent = free ? '移动指针看渡鸦转头。停在身后约 1.2 秒，它会换爪转身。将左上方吊坠拖进地面的金环可试投。' : '可移动指针观察渡鸦，暂停或拖动进度条可逐帧查看。';
     running = true; id('play').textContent = '暂停';
   }
   function offer(at) { selector.value='round'; reset(); dropped=at; }
@@ -254,7 +270,7 @@
     if (!lastWatch || Math.hypot(pointer[0]-lastWatch[0],pointer[1]-lastWatch[1])>4) {
       lastWatch=pointer; idleTime=0;
     }
-    if (dragging) id('hint').textContent=hot(pointer)?'松手献祭':'将吊坠拖到旧铜沿石盘中。';
+    if (dragging) id('hint').textContent=hot(pointer)?'松手献祭':'将吊坠拖进地面的金环。';
   };
   picture.onpointerdown = e => {
     if (selector.value!=='free' || e.button!==0) return;
@@ -264,7 +280,7 @@
   picture.onpointerup = e => {
     if (!dragging) return;
     const at=coords(e); dragging=false;
-    if (hot(at)) offer(at); else id('hint').textContent='已取消。可以再次拖入石盘。';
+    if (hot(at)) offer(at); else id('hint').textContent='已取消。可以再次拖入献祭环。';
   };
   function clearPointer() { pointer=lastWatch=null; dragging=false; behind=0; hadPointer=false; }
   picture.onpointerleave = () => { if (!dragging) clearPointer(); };

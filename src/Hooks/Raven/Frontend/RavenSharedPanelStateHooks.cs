@@ -122,7 +122,7 @@ internal sealed partial class RavenSharedPanelHooks
         {
             RavenSharedPhase.Open when state.Skipped.Contains(_player.NetId) => "已跳过，等待队友。",
             RavenSharedPhase.Open => "将自己遗物栏中发光的遗物拖到献祭处。",
-            RavenSharedPhase.Dragging when state.Owner == _player.NetId => "松手献祭，移出石盘松手取消。",
+            RavenSharedPhase.Dragging when state.Owner == _player.NetId => "松手献祭，移出金环松手取消。",
             RavenSharedPhase.Dragging => $"{NameOf(state.Owner)} 正在献祭。",
             RavenSharedPhase.Idle when state.LastOutcome == RavenOutcome.Swallow => $"渡鸦带走了{state.LastStakeTitle}。",
             RavenSharedPhase.Settling => "正在结算遗物……",

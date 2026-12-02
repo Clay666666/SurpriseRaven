@@ -77,10 +77,14 @@ opencode.jsonc
 # Cloned repositories
 /Modding-Tutorial/
 
-# Raven media is third-party and stays local; only the selection spec and frontend config are tracked
+# Third-party Raven media stays local. The two original stone paintings ship with the source.
 /assets/raven/*
 !/assets/raven/raven-assets.json
 !/assets/raven/raven-frontend.json
+!/assets/raven/stone/
+/assets/raven/stone/*
+!/assets/raven/stone/ground.webp
+!/assets/raven/stone/stairs.webp
 !/tools/stage-raven-assets.ps1
 
 # Local toolchain downloads, staging, reports and generated client configuration

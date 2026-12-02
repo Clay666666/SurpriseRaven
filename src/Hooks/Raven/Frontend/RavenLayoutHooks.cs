@@ -13,6 +13,10 @@ internal static class RavenLayout
     // The raven's centre of mass when its feet grip the finial top at (960, 276).
     internal static readonly Vector2 Perch = new Vector2(960, 276) - RavenBirdArtHooks.Feet;
     internal static readonly Vector2 Altar = new(960, 932);
+    internal const float GroundStart = 2f / 3f;
+    internal static readonly Rect2 Stairs = new(680, 743, 560, 134);
+    internal static Rect2 Ground(Vector2 viewport) =>
+        new(0, viewport.Y * GroundStart, viewport.X, viewport.Y - viewport.Y * GroundStart);
     internal static readonly Vector2[] Slots = [new(620, 932), new(850, 932), new(1080, 932), new(1310, 932)];
     // Everything the raven may cover while flying; it stays clear of the HUD corners and banner.
     internal static readonly Rect2 FlightArea = new(600, 150, 740, 880);

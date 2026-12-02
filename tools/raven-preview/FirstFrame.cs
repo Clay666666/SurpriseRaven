@@ -15,14 +15,16 @@ internal sealed class FirstFrame(Drawing drawing)
     private readonly XElement _defs = new(Svg + "defs");
     private readonly HashSet<int> _gradients = [];
 
-    internal static void Write(string path, Drawing drawing, int[] lamp, int[] altar, Candle[] candles, BirdFrame bird)
+    internal static void Write(string path, Drawing drawing, int[] lamp, int[][] groundLights, int[] altar, Candle[] candles, BirdFrame bird)
     {
         var poster = new FirstFrame(drawing);
         var root = new XElement(Svg + "svg", new XAttribute("viewBox", "0 0 1920 1080"),
             new XAttribute("width", 1920), new XAttribute("height", 1080), new XAttribute("role", "img"),
-            new XAttribute("aria-label", "单人路灯：渡鸦栖在灯顶，三支进度烛点亮，灯下是献祭石盘。"),
+            new XAttribute("aria-label", "渡鸦栖在灯顶，三支进度烛点亮，灯下石地刻着献祭环。"),
             new XAttribute("data-raven-layer", "stage"), poster._defs);
-        root.Add(poster.Backdrop(), poster.Layer("lamp", lamp), poster.Layer("altar", altar));
+        root.Add(poster.Backdrop(), Stone("ground", RavenLayout.Ground(RavenStyleHooks.Design), "__RAVEN_GROUND__"),
+            poster.Layer("ground-light", groundLights.SelectMany(layer => layer).ToArray()), Stone("stairs", RavenLayout.Stairs, "__RAVEN_STAIRS__"),
+            poster.Layer("lamp", lamp), poster.Layer("altar", altar));
         var candleLayer = Group("candles");
         var flameLayer = Group("flames");
         for (int i = 0; i < candles.Length; i++)
@@ -52,6 +54,10 @@ internal sealed class FirstFrame(Drawing drawing)
     }
 
     private static XElement Group(string layer) => new(Svg + "g", new XAttribute("data-raven-layer", layer));
+    private static XElement Stone(string layer, Godot.Rect2 bounds, string image) => new(Svg + "image",
+        new XAttribute("data-raven-layer", layer), new XAttribute("href", image), new XAttribute("preserveAspectRatio", "none"),
+        new XAttribute("x", Number(bounds.Position.X)), new XAttribute("y", Number(bounds.Position.Y)),
+        new XAttribute("width", Number(bounds.Size.X)), new XAttribute("height", Number(bounds.Size.Y)));
     private static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static string Ref(string id) => $"url(#{Prefix}{id})";
 

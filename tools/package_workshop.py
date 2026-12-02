@@ -88,7 +88,7 @@ def pck_entries(path):
     flags, base, index = struct.unpack_from("<IQQ", data, 20)
     require(flags == 2 and 40 <= base < index <= len(data) - 4, "Invalid PCK offsets or flags")
     count, = struct.unpack_from("<I", data, index)
-    require(count == 31, f"Expected 31 PCK entries, found {count}")
+    require(0 < count <= (len(data) - index - 4) // 40, f"Invalid PCK directory count {count}")
     cursor = index + 4
     result = {}
     for _ in range(count):
@@ -113,10 +113,12 @@ def check_media(content, template, pck_report, manifest):
     spec = checks.read_json(ROOT / "assets/raven/raven-assets.json")
     prefix = f"{MOD}/raven/"
     metadata = json.loads(files[prefix + "manifest.json"])
-    media = {entry["target"] for entry in spec["assets"]}
+    media = {entry["target"]: entry for entry in spec["assets"]}
     declared = {entry["path"]: entry for entry in metadata["assets"]}
-    require(len(media) == len(metadata["assets"]) == 28 and media == declared.keys(),
-            "Media manifest differs from the tracked 28-asset specification")
+    require(len(media) == len(metadata["assets"]) == len(spec["assets"]) and media.keys() == declared.keys(),
+            "Media manifest differs from the tracked asset specification")
+    expected_files = {"mod_manifest.json", prefix + "frontend.json", prefix + "manifest.json"}
+    require(files.keys() == expected_files | {prefix + name for name in media}, "Unexpected PCK file set")
     sizes = {"res://" + key: len(data) for key, data in files.items()}
     report_entries = checks.read_json(pck_report)["entries"]
     require(len(report_entries) == len(sizes) and
@@ -126,10 +128,12 @@ def check_media(content, template, pck_report, manifest):
             "Packed manifest differs from the player manifest")
     require(json.loads(files[prefix + "frontend.json"]) == checks.read_json(ROOT / "assets/raven/raven-frontend.json"),
             "Frontend config differs from the source checkout")
-    for name in media:
+    for name, entry in media.items():
         blob = files[prefix + name]
-        require(blob == previous[prefix + name] and hashlib.sha256(blob).hexdigest() == declared[name]["sha256"]
-                and len(blob) == declared[name]["size"], f"Media differs from the template payload or manifest: {name}")
+        reference = ((ROOT / "assets/raven" / entry["source"]).read_bytes()
+                     if entry.get("origin") == "project" else previous[prefix + name])
+        require(blob == reference and hashlib.sha256(blob).hexdigest() == declared[name]["sha256"]
+                and len(blob) == declared[name]["size"], f"Media differs from its source or manifest: {name}")
 
 
 def read_build(report):

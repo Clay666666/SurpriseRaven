@@ -11,13 +11,13 @@ internal sealed record ItemFrame(int kind, float[] at, float[] scale, float alph
 
 internal sealed class Clips(Drawing draw, RavenTimings timings)
 {
-    internal const int Fps = 20;
-    private const int Steps = 3;
+    internal const int Fps = 30;
+    private const int Steps = 2;
     private const double Dt = 1d / (Fps * Steps);
 
     private static float[] Matrix(Transform2D t) => [t.X.X,t.X.Y,t.Y.X,t.Y.Y,t.Origin.X,t.Origin.Y];
 
-    private BirdFrame Bird(RavenBirdMotion bird)
+    private BirdFrame Bird(RavenBirdMotion bird, bool recordGaze = false)
     {
         var pose = bird.Pose;
         int[] body = [], head = [], pupil = [], wing = [];
@@ -33,7 +33,7 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
             pupil = eye[1..];
             head = full[..^pupil.Length];
         }
-        return new(body, head, pupil, wing, Matrix(bird.Transform), Matrix(bird.NaturalHeadWorld), Point(bird.PupilOffset),
+        return new(body, head, pupil, wing, Matrix(bird.Transform), Matrix(recordGaze ? bird.HeadWorld : bird.NaturalHeadWorld), Point(bird.PupilOffset),
             1 - .88f * pose.Blink, bird.GrabAnchorWeight, N(bird.Alpha), bird.IdleAction.ToString());
     }
 
@@ -43,13 +43,44 @@ internal sealed class Clips(Drawing draw, RavenTimings timings)
     {
         var bird = NewBird();
         var frames = new List<BirdFrame>();
-        var seen = new HashSet<RavenIdleAction>();
+        var missing = Enum.GetValues<RavenIdleAction>().Where(action => action != RavenIdleAction.None).ToHashSet();
+        int settledFrames = 0;
         do
         {
             for (int k = 0; k < Steps; k++) bird.Update(Dt);
-            if (bird.IdleAction != RavenIdleAction.None) seen.Add(bird.IdleAction);
+            missing.Remove(bird.IdleAction);
+            settledFrames = bird.IdleAction == RavenIdleAction.None ? settledFrames + 1 : 0;
             frames.Add(Bird(bird));
-        } while (frames.Count < Fps*90 && (seen.Count < 3 || bird.IdleAction != RavenIdleAction.None));
+            if (frames.Count >= Fps * 240)
+                throw new InvalidOperationException("The idle replay did not capture every gesture.");
+        } while (missing.Count > 0 || settledFrames < Fps / 2);
+        return frames.ToArray();
+    }
+
+    internal static BirdFrame[] WingFlap(BirdFrame[] idle)
+    {
+        string action = RavenIdleAction.WingFlap.ToString();
+        int start = Array.FindIndex(idle, frame => frame.action == action);
+        int settled = Array.FindIndex(idle, start, frame => frame.action != action);
+        return idle[Math.Max(0, start - Fps / 3)..Math.Min(idle.Length, settled + Fps / 2)];
+    }
+
+    internal BirdFrame[] TurnReplay()
+    {
+        var bird = NewBird();
+        var frames = new List<BirdFrame>();
+        void Track(Vector2? pointer, int frameCount)
+        {
+            for (int i = 0; i < frameCount; i++)
+            {
+                for (int k = 0; k < Steps; k++) bird.Update(Dt, pointer);
+                frames.Add(Bird(bird, recordGaze: true));
+            }
+        }
+        Track(null, Fps / 3);
+        int framesPerSide = Fps * 5 / 2;
+        Track(RavenLayout.Perch + Vector2.Right * 400, framesPerSide);
+        Track(RavenLayout.Perch + Vector2.Left * 400, framesPerSide);
         return frames.ToArray();
     }
 
