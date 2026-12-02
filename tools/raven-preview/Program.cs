@@ -61,6 +61,7 @@ var swallow = scene.Round(false, true);
 var reduced = scene.Round(true, false, reduced: true);
 static float[] Bounds(Rect2 r) => [r.Position.X, r.Position.Y, r.Size.X, r.Size.Y];
 object data = new { lamp, candles, altars, groundLights, sky = Bounds(RavenLayout.Sky(RavenStyleHooks.Design)),
+    skySource = Bounds(RavenLayout.SkySource), skyOpacity = RavenLayout.SkyOpacity, skyBase = "#" + RavenLayout.SkyBase.ToHtml(false),
     ground = Bounds(RavenLayout.Ground(RavenStyleHooks.Design)), stairs = Bounds(RavenLayout.Stairs), altar = Drawing.Point(RavenLayout.Altar),
     radius = Drawing.Point(RavenSacrificeArtHooks.Radius), perch = Drawing.Point(RavenLayout.Perch),
     idle, rig, turn, turnReplay, listen, shift, preen, flap, hop, march, marchRecovery,

@@ -116,7 +116,15 @@ internal sealed class FirstFrame(Drawing drawing)
             Stop("0", "#fb9651"), Stop(".53", "#fff2bf"), Stop(".8", "#ffdd7e"), Stop("1", "#7978d8"));
         _defs.Add(halo, fire);
         var group = Group("backdrop");
-        group.Add(Rect("#090a12"), ImageLayer("sky", RavenLayout.Sky(RavenStyleHooks.Design), "__RAVEN_SKY__"));
+        var sky = RavenLayout.Sky(RavenStyleHooks.Design);
+        var source = RavenLayout.SkySource;
+        var crop = new XElement(Svg + "svg", new XAttribute("data-raven-layer", "sky-frame"),
+            new XAttribute("x", 0), new XAttribute("y", 0), new XAttribute("width", Number(sky.Size.X)), new XAttribute("height", Number(sky.Size.Y)),
+            new XAttribute("viewBox", string.Join(" ", new[] {source.Position.X, source.Position.Y, source.Size.X, source.Size.Y}.Select(Number))),
+            new XAttribute("preserveAspectRatio", "none"), new XAttribute("overflow", "hidden"),
+            new XAttribute("opacity", Number(RavenLayout.SkyOpacity)),
+            ImageLayer("sky", new Godot.Rect2(0,0,4096,2048), "__RAVEN_SKY__"));
+        group.Add(Rect("#" + RavenLayout.SkyBase.ToHtml(false)), crop, ImageLayer("sky_vignette", sky, "__RAVEN_SKY_VIGNETTE__"));
         return group;
     }
 

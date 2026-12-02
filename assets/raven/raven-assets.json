@@ -8,6 +8,7 @@
     { "id": "tex.paper_color", "source": "textures/raven_lamp/effects/002_T_EFX_Paper_04.webp", "target": "textures/paper_color.webp", "kind": "webp", "width": 1024, "height": 1024, "grid": [2, 2] },
     { "id": "tex.glow", "source": "textures/raven_lamp/effects/011_T_EFX_Glow_08.webp", "target": "textures/glow.webp", "kind": "webp", "width": 256, "height": 256 },
     { "id": "tex.sky", "source": "textures/raven_lamp/environment/skybox.webp", "target": "textures/sky.webp", "kind": "webp", "width": 4096, "height": 2048 },
+    { "id": "tex.sky_vignette", "origin": "project", "source": "sky-vignette.png", "target": "textures/sky_vignette.png", "kind": "png", "width": 480, "height": 270 },
     { "id": "tex.ground", "origin": "project", "source": "stone/ground.webp", "target": "textures/ground.webp", "kind": "webp", "width": 1920, "height": 360 },
     { "id": "tex.stairs", "origin": "project", "source": "stone/stairs.webp", "target": "textures/stairs.webp", "kind": "webp", "width": 1120, "height": 264 },
     { "id": "voice.entry.11", "source": "audio/raven_lamp/original_mp3/进入界面概率触发Voice_RavenBird_Ma4_11.mp3", "target": "audio/voice/entry_11.mp3", "kind": "mp3" },

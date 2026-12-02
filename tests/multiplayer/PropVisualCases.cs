@@ -7,6 +7,8 @@ internal static class PropVisualCases
     internal static void Run()
     {
         CheckAltar();
+        Check(RavenLayout.SkySource == new Rect2(1024,380,2048,1152) && RavenLayout.SkyOpacity == .68f,
+            "The lamp frames and grades the sky as seen in the historical preview");
         foreach (var viewport in new Vector2[] { new(1280,720), new(1920,1080), new(1680,1050),
             new(1920,1200), new(1920,1440), new(1440,1080), new(2560,1080) })
         {

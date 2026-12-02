@@ -30,7 +30,7 @@ public static partial class RavenHeadlessTestsHooks
             if (entry.Grid is { Length: 2 } grid)
                 Check(entry.Width % grid[0] == 0 && entry.Height % grid[1] == 0, $"Flipbook {entry.Id} grid mismatch.");
         }
-        foreach (var id in new[] { "tex.flame", "tex.smoke", "tex.paper_gold", "tex.paper_color", "tex.glow", "tex.sky", "tex.ground", "tex.stairs" })
+        foreach (var id in new[] { "tex.flame", "tex.smoke", "tex.paper_gold", "tex.paper_color", "tex.glow", "tex.sky", "tex.sky_vignette", "tex.ground", "tex.stairs" })
             Check(RavenAssetsHooks.Find(id) is not null, $"Required texture {id} missing.");
         var errors = RavenFrontendConfigHooks.Current.Validate(id => RavenAssetsHooks.Find(id) is { Kind: "wav" or "mp3" });
         Check(errors.Count == 0, "Frontend config invalid: " + string.Join(", ", errors));

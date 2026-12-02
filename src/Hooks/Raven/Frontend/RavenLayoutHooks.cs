@@ -14,6 +14,9 @@ internal static class RavenLayout
     internal static readonly Vector2 Perch = new Vector2(960, 276) - RavenBirdArtHooks.Feet;
     internal static readonly Vector2 Altar = new(960, 932);
     internal const float GroundStart = 2f / 3f;
+    internal static readonly Rect2 SkySource = new(1024, 380, 2048, 1152);
+    internal static readonly Color SkyBase = new(9 / 255f, 10 / 255f, 18 / 255f);
+    internal const float SkyOpacity = 0.68f;
     internal static readonly Rect2 Stairs = new(680, 743, 560, 134);
     internal static Rect2 Sky(Vector2 viewport) => new(Vector2.Zero, new Vector2(viewport.X, viewport.Y * GroundStart));
     internal static Rect2 Ground(Vector2 viewport) =>

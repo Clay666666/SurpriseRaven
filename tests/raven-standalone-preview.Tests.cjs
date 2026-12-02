@@ -25,12 +25,18 @@ function poses(encoded) {
 const beta = poses(pack.beta);
 assert.deepEqual(beta.ground, [0,720,1920,360], "The ground covers the full bottom third");
 assert.deepEqual(beta.sky, [0,0,1920,720], "The sky meets the floor at the horizon");
-for (const key of ["sky","ground","stairs"]) {
+assert.deepEqual(beta.skySource, [1024,380,2048,1152], "Use the sky framing in the historical comparison");
+assert.equal(beta.skyOpacity,.68);
+assert.equal(beta.skyBase,"#090a12");
+const framedSky = poster.match(/<svg [^>]*data-raven-layer="sky-frame"[^>]*>/)?.[0] ?? "";
+assert.ok(framedSky.includes('viewBox="1024 380 2048 1152"') && framedSky.includes('width="1920"') &&
+    framedSky.includes('height="720"') && framedSky.includes('preserveAspectRatio="none"') && framedSky.includes('opacity="0.68"'));
+for (const key of ["sky","sky_vignette","ground","stairs"]) {
     const tag = poster.match(new RegExp('<image [^>]*data-raven-layer="' + key + '"[^>]*>'))?.[0] ?? "";
     assert.ok(tag.includes('href="' + pack[key] + '"'), "Poster and canvas use the same " + key + " image");
-    if (key === "sky") assert.ok(tag.includes('preserveAspectRatio="none"'), "All four edges of the original sky fit its band");
     const bounds = ["x","y","width","height"].map(attr => Number(tag.match(new RegExp(' ' + attr + '="([^"]+)"'))?.[1]));
-    assert.deepEqual(bounds, beta[key], "Poster and canvas share " + key + " placement");
+    const expected = key === "sky" ? [0,0,4096,2048] : key === "sky_vignette" ? beta.sky : beta[key];
+    assert.deepEqual(bounds, expected, "Poster and canvas share " + key + " placement");
 }
 const rig = beta.rig;
 assert.ok(beta.shapes.length && beta.round.length && rig, "Missing layered raven or footage");
@@ -187,7 +193,7 @@ function embeddedImage(name, type) {
     assert.ok(pack[name]?.startsWith(prefix), "Missing embedded " + name);
     return Buffer.from(pack[name].slice(prefix.length), "base64");
 }
-for (const name of ["flame", "smoke"]) {
+for (const name of ["flame", "smoke", "sky_vignette"]) {
     const png = embeddedImage(name, "png");
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.toString("ascii", png.length - 8, png.length - 4), "IEND");

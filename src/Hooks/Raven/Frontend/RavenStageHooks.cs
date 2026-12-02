@@ -169,13 +169,20 @@ internal sealed partial class RavenStageHooks : Control
 
     private void AddBackdrop()
     {
-        AddChild(new ColorRect { Color = new Color(0.04f, 0.05f, 0.09f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
+        AddChild(new ColorRect { Color = RavenLayout.SkyBase, MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
         if (RavenAssetsHooks.Texture("tex.sky") is { } sky)
-            AddChild(new TextureRect
-            {
-                Name = "Starfield", Texture = sky, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = TextureFilterEnum.LinearWithMipmaps,
-                AnchorRight = 1, AnchorBottom = RavenLayout.GroundStart, MouseFilter = MouseFilterEnum.Ignore
-            });
+            AddSkyLayer("Starfield", new AtlasTexture { Atlas = sky, Region = RavenLayout.SkySource }, RavenLayout.SkyOpacity);
+        if (RavenAssetsHooks.Texture("tex.sky_vignette") is { } vignette)
+            AddSkyLayer("SkyVignette", vignette, 1);
+    }
+
+    private void AddSkyLayer(string name, Texture2D texture, float opacity)
+    {
+        AddChild(new TextureRect
+        {
+            Name = name, Texture = texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+            Modulate = new Color(1, 1, 1, opacity), AnchorRight = 1, AnchorBottom = RavenLayout.GroundStart, MouseFilter = MouseFilterEnum.Ignore
+        });
     }
 }
