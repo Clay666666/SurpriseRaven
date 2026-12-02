@@ -58,7 +58,9 @@ internal sealed class BirdFootMesh : IRavenPainter
             throw new InvalidOperationException("The projected leg contours must correspond to solid painted bone ribbons");
         Vector2 hip = Middle(upper, 0), hock = Middle(upper, 3), ankle = Middle(lower, 4);
         if (hock.DistanceTo(Middle(lower, 0)) > .003f) throw new InvalidOperationException("The two painted bones are disconnected");
-        var surface = Surface(ankle);
+        var surface = Surface(index);
+        if (Center(surface.Palm).DistanceTo(ankle) > 2)
+            throw new InvalidOperationException("The painted palm must cover its own ankle");
         return new(hip, hock, ankle, Center(surface.Palm), surface.Tip, surface.Nail, surface);
     }
 
@@ -82,14 +84,12 @@ internal sealed class BirdFootMesh : IRavenPainter
         }
     }
 
-    internal FootSurface Surface(Vector2 ankle)
+    private FootSurface Surface(int id)
     {
-        var palm = _palms.MinBy(p => Center(p).DistanceSquaredTo(ankle)) ?? throw new InvalidOperationException("Missing shaded palm pad");
-        int id = _palms.IndexOf(palm);
-        if (_digits.Count != 4 * _palms.Count || _hooks.Count != 4 * _palms.Count)
+        if (_palms.Count != _upper.Count || _digits.Count != 4 * _palms.Count || _hooks.Count != 4 * _palms.Count)
             throw new InvalidOperationException($"Expected three forward padded toes and a hallux per palm; got {_digits.Count} toes and {_hooks.Count} claws for {_palms.Count} palms");
         _forepads.TryGetValue(id, out var forepad);
-        return new(palm, _digits.GetRange(4 * id, 4).ToArray(), _hooks.GetRange(4 * id, 4).ToArray(), forepad);
+        return new(_palms[id], _digits.GetRange(4 * id, 4).ToArray(), _hooks.GetRange(4 * id, 4).ToArray(), forepad);
     }
 
     private static Vector2 Middle(Vector2[] ribbon, int i) => (ribbon[i] + ribbon[^(i + 1)]) * .5f;

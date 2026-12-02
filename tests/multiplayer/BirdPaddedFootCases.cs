@@ -46,6 +46,19 @@ internal static class BirdPaddedFootCases
             var rested = Dimensions(bird, true);
             Check(Math.Abs(standing.Area - rested.Area) < .12f && Math.Abs(standing.RootFan - rested.RootFan) < .05f,
                 "The returned foot closes back into the original planted B silhouette");
+            if (reduced)
+            {
+                float returnedSide = bird.Facing;
+                RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, new RavenTimings());
+                for (int i = 0; i < .44 * fps; i++)
+                {
+                    bird.Update(1d / fps, pointer);
+                    if (bird.Facing != returnedSide || WholeBody(bird).Read().Surface.Palm.Length != 32)
+                        throw new InvalidOperationException("Fading from the march's final stance changed sides or lost the foot mesh");
+                }
+                bird.ResetToPerch();
+                Check(bird.Facing == 1 && bird.Alpha == 1, "Explicit snapshot replacement restores the original stance after the fade");
+            }
         }
     }
 
@@ -97,7 +110,7 @@ internal static class BirdPaddedFootCases
                 for (int idx = 0; idx < 2; idx++)
                 {
                     var leg = body.Read(idx);
-                    var foot = body.Surface(leg.Ankle);
+                    var foot = leg.Surface;
                     if (Math.Abs(leg.Hip.DistanceTo(leg.Hock) - 11.75f) > .001f
                         || Math.Abs(leg.Hock.DistanceTo(leg.Ankle) - 14.25f) > .001f || Area(foot.Palm) < 9f)
                         throw new InvalidOperationException($"Flight {bird.Pose.Flight:F3}, legs {bird.Pose.Legs:F3}, foot {idx}, side {side}: painted upper/lower {leg.Hip.DistanceTo(leg.Hock):F3}/{leg.Hock.DistanceTo(leg.Ankle):F3}, palm area {Area(foot.Palm):F3}");
@@ -115,7 +128,7 @@ internal static class BirdPaddedFootCases
     {
         var ink = OnPerch(bird, near);
         var leg = ink.Read();
-        var surface = ink.Surface(leg.Ankle);
+        var surface = leg.Surface;
         var forward = (leg.Toe - leg.Ankle).Normalized();
         var across = new Vector2(-forward.Y, forward.X);
         var roots = new[] { DigitRoot(surface.Digits[0]), DigitRoot(surface.Digits[2]), DigitRoot(surface.Digits[3]) };
