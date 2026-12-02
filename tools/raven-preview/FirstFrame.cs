@@ -54,8 +54,8 @@ internal sealed class FirstFrame(Drawing drawing)
     }
 
     private static XElement Group(string layer) => new(Svg + "g", new XAttribute("data-raven-layer", layer));
-    private static XElement ImageLayer(string layer, Godot.Rect2 bounds, string image, string aspect = "none") => new(Svg + "image",
-        new XAttribute("data-raven-layer", layer), new XAttribute("href", image), new XAttribute("preserveAspectRatio", aspect),
+    private static XElement ImageLayer(string layer, Godot.Rect2 bounds, string image) => new(Svg + "image",
+        new XAttribute("data-raven-layer", layer), new XAttribute("href", image), new XAttribute("preserveAspectRatio", "none"),
         new XAttribute("x", Number(bounds.Position.X)), new XAttribute("y", Number(bounds.Position.Y)),
         new XAttribute("width", Number(bounds.Size.X)), new XAttribute("height", Number(bounds.Size.Y)));
     private static string Number(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -116,7 +116,7 @@ internal sealed class FirstFrame(Drawing drawing)
             Stop("0", "#fb9651"), Stop(".53", "#fff2bf"), Stop(".8", "#ffdd7e"), Stop("1", "#7978d8"));
         _defs.Add(halo, fire);
         var group = Group("backdrop");
-        group.Add(Rect("#090a12"), ImageLayer("starfield", RavenLayout.Sky(RavenStyleHooks.Design), "__RAVEN_STARFIELD__", "xMidYMax slice"));
+        group.Add(Rect("#090a12"), ImageLayer("sky", RavenLayout.Sky(RavenStyleHooks.Design), "__RAVEN_SKY__"));
         return group;
     }
 

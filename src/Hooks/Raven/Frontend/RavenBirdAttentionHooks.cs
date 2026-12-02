@@ -91,8 +91,8 @@ internal sealed partial class RavenBirdMotion
             if (lastGesture >= 0 && choice >= lastGesture) choice++;
             IdleAction = _previousAction = Gestures[choice];
             _actionTime = 0;
-            _actionLength = IdleAction switch { RavenIdleAction.March => MarchLength, RavenIdleAction.Preen => 1.75, RavenIdleAction.WingFlap => 0.72,
-                RavenIdleAction.DoubleHopStretch => 1.05, _ => 1.15 };
+            _actionLength = IdleAction switch { RavenIdleAction.March => MarchLength, RavenIdleAction.Preen => 1.75,
+                RavenIdleAction.WingFlap => 0.72, _ => 1.15 };
         }
 
         UpdateMarch(dt);
@@ -157,6 +157,7 @@ internal sealed partial class RavenBirdMotion
         Rotation = (_pitch - 0.08f * _pose.Crouch + 0.035f * (foot - farFoot)) * (Turning ? _turnFrom : Facing);
         Rotation -= .065f * Facing * Mathf.Abs(_pose.March.Swing);
         float breathe = Mathf.Sin((float)(_idle * Mathf.Tau / 3.4)) * (ReducedMotion ? 0.35f : 1.5f) * (1 - _pose.Flight);
+        breathe *= 1 - Math.Max(_pose.March.SoleA, _pose.March.SoleB);
         _bob = 0;
         // The feet grip the finial. Breathing and crouching compress the torso
         // above that joint; rotation and side changes pivot about it as well.

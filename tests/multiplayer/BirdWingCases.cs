@@ -11,7 +11,12 @@ internal static class BirdWingCases
             var bird = new RavenBirdMotion(RavenLayout.Perch, 7919);
             double dt = 1d / fps;
             if (flying) RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, new RavenTimings());
-            else for (int i = 0; i < fps * 180 && bird.Pose.WingSpread < 0.07f; i++) bird.Update(dt);
+            else
+            {
+                for (int i = 0; i < fps * 480 && (bird.IdleAction != RavenIdleAction.WingFlap || bird.Pose.WingSpread < 0.07f); i++)
+                    bird.Update(dt);
+                Check(bird.IdleAction == RavenIdleAction.WingFlap, $"Seeded idle playback reaches a wing flap at {fps} fps");
+            }
             var frames = new List<RavenBirdPose>();
             for (int i = 0; i < fps * (flying ? 1.10 : 1.5); i++)
             {
@@ -25,6 +30,8 @@ internal static class BirdWingCases
                         from up in frames where up.WingDrive < 0
                         orderby Math.Abs(Height(down) - Height(up)) + 0.3f * Math.Abs(Height(down))
                         select (down, up);
+            Check(frames.Any(p => p.WingDrive > 0) && frames.Any(p => p.WingDrive < 0),
+                $"Both powered and recovery strokes were sampled at {fps} fps, flying={flying}");
             var matched = pairs.First();
             Check(Math.Abs(Height(matched.down) - Height(matched.up)) < 0.3f,
                 $"The {fps} fps track contains both strokes near the same height");

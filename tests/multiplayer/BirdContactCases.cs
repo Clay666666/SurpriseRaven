@@ -7,6 +7,11 @@ internal static class BirdContactCases
     internal static void Run()
     {
         foreach (int fps in new[] { 30, 60, 144 })
+        {
+            CheckRewardArrival(fps, reduced: false);
+            CheckRewardArrival(fps, reduced: true);
+        }
+        foreach (int fps in new[] { 30, 60, 144 })
         foreach (Vector2? pointer in new Vector2?[] { null, new(530, 240), new(1520, 920) })
         {
             var bird = new RavenBirdMotion(RavenLayout.Perch, 52);
@@ -78,6 +83,31 @@ internal static class BirdContactCases
                     "The normal reward or each of the four bonus items travels from the painted bill to its slot");
             }
         }
+    }
+
+    private static void CheckRewardArrival(int fps, bool reduced)
+    {
+        var bird = new RavenBirdMotion(RavenLayout.Perch) { ReducedMotion = reduced };
+        var timings = new RavenTimings();
+        bird.Away();
+        RavenBirdCuesHooks.Apply(bird, RavenCue.ReturnStart, timings);
+        float depth = bird.Depth, previousAlpha = bird.Alpha;
+        int translucentFrames = 0, firstOpaque = -1;
+        Check(bird.Visible && bird.Alpha == 0, "The returning raven starts fully transparent");
+        int dropFrame = (int)Math.Ceiling(timings.DropAt * fps);
+        for (int tick = 1; tick <= dropFrame; tick++)
+        {
+            bird.Update(1d / fps);
+            if (Math.Abs(bird.Depth - depth) > .0001f || Math.Abs(bird.HeadWorld.X.Length() - depth) > .0001f)
+                throw new InvalidOperationException($"The returning raven changes size before the handoff at {fps} fps");
+            if (bird.Alpha < previousAlpha || bird.Alpha > 1)
+                throw new InvalidOperationException("The return opacity must rise continuously");
+            if (bird.Alpha is > .05f and < .95f) translucentFrames++;
+            if (firstOpaque < 0 && bird.Alpha >= .9999f) firstOpaque = tick;
+            previousAlpha = bird.Alpha;
+        }
+        Check(translucentFrames > fps / 5 && firstOpaque > 0 && firstOpaque < dropFrame,
+            "The raven fades into view over multiple frames and is fully visible before releasing the reward");
     }
 
     private static void CheckJoint(RavenBirdMotion bird, double time, int fps)

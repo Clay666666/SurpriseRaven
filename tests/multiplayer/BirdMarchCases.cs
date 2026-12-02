@@ -31,6 +31,7 @@ internal static class BirdMarchCases
         int frames = 0, straightKicks = 0, supportFrames = 0;
         bool wasA = false, wasB = false, returnGaze = false, faceSeen = false;
         float farthest = 0, highest = 0;
+        List<PaintedFoot>[] steps = [[], [], [], []];
         var previousTip = bird.BeakPosition - bird.NeckWorld;
         Vector2? prevA = null, prevB = null;
         while (bird.IdleAction == RavenIdleAction.March)
@@ -53,11 +54,18 @@ internal static class BirdMarchCases
                 if (raisedA != (straightKicks % 2 == 1)) throw new InvalidOperationException("The same leg led two consecutive steps");
                 var pad = raisedA ? a : b;
                 highest = Math.Max(highest, cap.Y - pad.Y);
-                if (!reduced) CheckPaintedLeg(bird, (raisedA == (m.Turn < .5f)), pad);
             }
             wasA = raisedA;
             wasB = raisedB;
             float t = (float)frames / fps;
+            int stride = t < 1.06f ? (int)(t / .53f) : t >= 1.60f && t < 2.66f ? 2 + (int)((t - 1.60f) / .53f) : -1;
+            if (stride is >= 0 and < 4)
+            {
+                bool firstLeg = stride % 2 == 0;
+                var painted = ReadFoot(bird, firstLeg == (m.Turn < .5f));
+                steps[stride].Add(painted);
+                if ((firstLeg ? m.KickA : m.KickB) >= (reduced ? .22f : .60f)) painted.CheckFlex(fps);
+            }
             if (t is > 1.80f and < 2.35f && bird.BeakDirection.X * side > .9f) returnGaze = true;
             var tip = bird.BeakPosition - bird.NeckWorld;
             if (m.Turn is > 0 and < 1)
@@ -81,6 +89,7 @@ internal static class BirdMarchCases
         }
         Check(straightKicks == 4 && supportFrames > .45f * fps && Math.Abs(frames / (double)fps - 2.66) <= 1d / fps + .001,
             "Four alternating steps at the prescribed cadence bracket a planted half turn");
+        foreach (var step in steps) CheckPeak(step, fps, reduced);
         Check(Math.Abs(farthest - (reduced ? 12 : 22)) < .03f && (reduced ? highest is > 4 and < 8 : highest > 14),
             "The march covers two visible steps with reduced kick height and reach when requested");
         Check(faceSeen && returnGaze && bird.Facing == -side && !bird.Pose.March.Active && bird.FootPivot.DistanceTo(cap) < .02f,
@@ -103,18 +112,46 @@ internal static class BirdMarchCases
         }
     }
 
-    private static void CheckPaintedLeg(RavenBirdMotion bird, bool near, Vector2 pad)
+    private readonly record struct PaintedFoot(Vector2 Hip, Vector2 Hock, Vector2 Ankle, Vector2 Pad, Vector2 Toe, Vector2 Nail)
+    {
+        internal void CheckFlex(int fps)
+        {
+            var shin = Ankle - Hock;
+            var sole = Toe - Ankle;
+            if (Math.Abs(shin.Normalized().Dot(sole.Normalized())) > .002f || sole.Length() < 10 || shin.Length() < 6)
+                throw new InvalidOperationException($"Painted sole must form a right angle with the lower leg at {fps} fps");
+        }
+    }
+
+    private static PaintedFoot ReadFoot(RavenBirdMotion bird, bool near)
     {
         var ink = new Strokes();
         RavenBirdGripArtHooks.Paint(new RavenPen(ink).With(bird.Transform), bird.Pose, near);
         var leg = ink.Lines.First(p => p.Length == 4);
-        var shaft = pad - leg[0];
-        Check(pad.DistanceTo(leg[^1]) < .02f && Math.Abs(shaft.X) > 17 &&
-            Math.Abs(shaft.Normalized().Cross(leg[1] - leg[0])) < 1.2f,
-            "The painted kick projects forward with a straight hock and reaches the sampled pad");
         var toe = ink.Lines.First(p => p.Length == 3);
-        Check(Math.Abs(toe[^1].X - pad.X) > 11 && toe[^1].Y >= pad.Y && toe[^1].Y < pad.Y + 4,
-            "The foretoes extend almost horizontally with the claw tips down");
+        var nail = ink.Lines.First(p => p.Length == 2);
+        if (toe[0].DistanceTo(leg[2]) > .002f || nail[0].DistanceTo(toe[^1]) > .002f)
+            throw new InvalidOperationException("The painted sole and claw must connect to the actual ankle");
+        return new(leg[0], leg[1], leg[2], leg[3], toe[^1], nail[^1]);
+    }
+
+    private static void CheckPeak(List<PaintedFoot> step, int fps, bool reduced)
+    {
+        // Locate the hold from the tip as actually painted in world coordinates.
+        var peak = step.MinBy(p => p.Toe.Y);
+        bool AtPeak(PaintedFoot p) => p.Toe.DistanceTo(peak.Toe) < .003f && p.Pad.DistanceTo(peak.Pad) < .003f
+            && p.Ankle.DistanceTo(peak.Ankle) < .003f && p.Nail.DistanceTo(peak.Nail) < .003f;
+        int first = step.FindIndex(AtPeak), last = step.FindLastIndex(AtPeak);
+        Check(first > 0 && last < step.Count - 1 && step.GetRange(first, last - first + 1).All(AtPeak)
+            && Math.Abs((last - first + 1d) / fps - .12) <= 1d / fps + .004,
+            "The whole painted foot holds at its highest point for 0.12s without sliding in either axis");
+        var shaft = peak.Ankle - peak.Hip;
+        Check(reduced || Math.Abs(shaft.X) > 17 && Math.Abs(shaft.Normalized().Cross(peak.Hock - peak.Hip)) < 1.2f,
+            "The normal kick still extends the leg forward from the hip");
+        Check(step[0].Toe.Y - peak.Toe.Y > (reduced ? 7 : 17) && step[^1].Toe.Y - peak.Toe.Y > (reduced ? 7 : 17),
+            "The foot rises visibly to the hold and comes down onto the perch");
+        Check(step.Zip(step.Skip(1), (a, b) => a.Toe.DistanceTo(b.Toe)).Max() < 900f / fps,
+            "The outstretched toe remains continuous entering and leaving the held pose");
     }
 
     private static void Interrupt(int fps, float stopAt)

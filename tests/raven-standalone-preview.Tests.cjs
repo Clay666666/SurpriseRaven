@@ -1,13 +1,14 @@
 // Usage: node tests/raven-standalone-preview.Tests.cjs <generated-html>
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const { gunzipSync } = require("node:zlib");
 
 assert.equal(process.argv.length, 3, "Pass the path of the exported preview HTML");
 const page = fs.readFileSync(process.argv[2], "utf8");
 const poster = page.match(/<div id="firstFrame">([\s\S]*?)<\/div>/)?.[1];
 assert.ok(poster && page.indexOf(poster) < page.indexOf('<script'), "The stage must be visible before any script runs");
-for (const layer of ["starfield", "ground", "ground-light", "stairs", "lamp", "altar", "candles", "flames", "bird"])
+for (const layer of ["sky", "ground", "ground-light", "stairs", "lamp", "altar", "candles", "flames", "bird"])
     assert.ok(poster.includes('data-raven-layer="' + layer + '"'), "Missing static stage layer: " + layer);
 assert.equal((poster.match(/data-lit="true"/g) ?? []).length, 7);
 assert.ok(poster.includes('href="data:image/webp;base64,'), "The static background must also be embedded");
@@ -23,11 +24,11 @@ function poses(encoded) {
 }
 const beta = poses(pack.beta);
 assert.deepEqual(beta.ground, [0,720,1920,360], "The ground covers the full bottom third");
-assert.deepEqual(beta.starfield, [0,0,1920,720], "The starfield meets the floor at the horizon");
-for (const key of ["starfield","ground","stairs"]) {
+assert.deepEqual(beta.sky, [0,0,1920,720], "The sky meets the floor at the horizon");
+for (const key of ["sky","ground","stairs"]) {
     const tag = poster.match(new RegExp('<image [^>]*data-raven-layer="' + key + '"[^>]*>'))?.[0] ?? "";
     assert.ok(tag.includes('href="' + pack[key] + '"'), "Poster and canvas use the same " + key + " image");
-    if (key === "starfield") assert.ok(tag.includes('preserveAspectRatio="xMidYMax slice"'), "The sky covers its band from the bottom centre");
+    if (key === "sky") assert.ok(tag.includes('preserveAspectRatio="none"'), "All four edges of the original sky fit its band");
     const bounds = ["x","y","width","height"].map(attr => Number(tag.match(new RegExp(' ' + attr + '="([^"]+)"'))?.[1]));
     assert.deepEqual(bounds, beta[key], "Poster and canvas share " + key + " placement");
 }
@@ -102,9 +103,11 @@ assert.equal(downstrokes.length,2);
 assert.ok(downstrokes[1] > downstrokes[0]+.1, "The second downstroke is smaller");
 assert.equal(beta.flap.at(-1).wingSpread,0);
 let hops = 0, contacts = 0, airborne = false;
+const hopPeaks = [];
 let stretches = 0, stretching = false;
 for (const f of beta.hop) {
-    if (f.hopHeight > 0 && !airborne) hops++;
+    if (f.hopHeight > 0 && !airborne) { hops++; hopPeaks.push(0); }
+    if (f.hopHeight > 0) hopPeaks[hops-1] = Math.max(hopPeaks[hops-1], f.hopHeight);
     if (f.hopHeight === 0 && airborne) contacts++;
     airborne = f.hopHeight > 0;
     if (f.headStretch > 0 || f.beakOpen > 0) assert.ok(contacts === 2 && !airborne, "Finish both landings before stretching");
@@ -112,13 +115,17 @@ for (const f of beta.hop) {
     stretching = f.headStretch > .1;
 }
 assert.equal(hops,2); assert.equal(contacts,2);
+assert.ok(Math.abs(hopPeaks[0]-34)<1 && Math.abs(hopPeaks[1]-27)<1, "Both visible hops reach their target height");
 assert.equal(stretches,1);
 assert.ok(beta.hop.some(f=>f.headStretch > .5 && f.beakOpen > .5));
-const fullGape=beta.hop.filter(f=>f.jawAngle>.73);
-assert.ok(fullGape.length>=6 && fullGape.every((f,i)=>!i || beta.hop.indexOf(f)===beta.hop.indexOf(fullGape[i-1])+1),
-    "Hold a fully opened jaw over consecutive frames before closing");
+const jawPeak = Math.max(...beta.hop.map(f => f.jawAngle));
+assert.ok(Math.abs(jawPeak*180/Math.PI-50)<1 && Math.abs(beta.rig.stretchLift*180/Math.PI-42.4)<1);
+const fullGape=beta.hop.filter(f=>jawPeak-f.jawAngle<.00001);
+assert.ok(Math.abs(fullGape.length/beta.fps-.32)<=1/beta.fps
+    && fullGape.every((f,i)=>!i || beta.hop.indexOf(f)===beta.hop.indexOf(fullGape[i-1])+1),
+    "Hold the 50-degree jaw opening for 0.32s over consecutive frames before closing");
 assert.equal(beta.hop.at(-1).beakOpen,0);
-for (const [clip,action,seconds] of [[beta.hop,"DoubleHopStretch",1.05],[beta.flap,"WingFlap",.72],[beta.march,"March",2.66]]) {
+for (const [clip,action,seconds] of [[beta.hop,"DoubleHopStretch",1.15],[beta.flap,"WingFlap",.72],[beta.march,"March",2.66]]) {
     const active = clip.filter(f=>f.action === action).length;
     assert.ok(Math.abs(active/beta.fps-seconds) <= 1/beta.fps, "Gesture duration: "+action);
 }
@@ -152,6 +159,27 @@ for (const mode of ["round","bonus","swallow"]) {
 }
 assert.ok(beta.swallow.some(f=>f.bird.gazeLocked && f.cue==="Extinguish") &&
     !beta.swallow.at(-1).bird.gazeLocked, "Swallow ends the lock at the end of its round");
+for (const mode of ["round","roundRight","bonus","reduced"]) {
+    const clip = beta[mode];
+    const start = clip.findIndex(f=>f.cue==="ReturnStart");
+    const drop = clip.findIndex(f=>f.cue==="Drop");
+    assert.ok(start >= 0 && drop > start);
+    const arrival = clip.slice(start, drop);
+    const depth = f => Math.hypot(f.bird.headMatrix[0], f.bird.headMatrix[1]);
+    const deliveryDepth = depth(clip[drop]);
+    assert.equal(arrival[0].bird.alpha,0);
+    assert.equal(arrival.at(-1).bird.alpha,1);
+    assert.ok(arrival.filter(f=>f.bird.alpha>.05 && f.bird.alpha<.95).length > beta.fps/5);
+    for (const [i,f] of arrival.entries()) {
+        assert.ok(Math.abs(depth(f)-deliveryDepth)<.0001, "Constant size from return through release: "+mode);
+        if (i) assert.ok(f.bird.alpha>=arrival[i-1].bird.alpha);
+        if (mode==="reduced") continue;
+        const item = f.items.find(item=>item.held);
+        assert.ok(item, "The reward returns with the bird");
+        assert.deepEqual(item.scale,arrival[0].items.find(item=>item.held).scale);
+        assert.equal(item.alpha,f.bird.alpha);
+    }
+}
 if (pack.before !== null) assert.ok(poses(pack.before).still.length);
 
 function embeddedImage(name, type) {
@@ -164,11 +192,11 @@ for (const name of ["flame", "smoke"]) {
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.toString("ascii", png.length - 8, png.length - 4), "IEND");
 }
-const skies = pack.before === null ? ["starfield"] : ["starfield", "sky"];
-if (pack.before !== null) assert.notEqual(pack.sky, pack.starfield, "The 0.4.9 comparison retains its original sky");
-for (const name of [...skies, "ground", "stairs"]) {
+for (const name of ["sky", "ground", "stairs"]) {
     const webp = embeddedImage(name, "webp");
     assert.equal(webp.toString("ascii", 8, 12), "WEBP");
     assert.equal(webp.readUInt32LE(4) + 8, webp.length);
+    if (name === "sky") assert.equal(createHash("sha256").update(webp).digest("hex"),
+        "a1fdcb67e6b1e7d6a243e2bcdc36d9cff48e5183fc39ab3377c5111539c876c1", "Sky bytes from the 0.4.9 player PCK");
 }
 console.log("Standalone raven preview assets verified.");

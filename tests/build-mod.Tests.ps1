@@ -213,8 +213,8 @@ public static class NativeToolStub {
     Assert-True (Test-Path -LiteralPath (Join-Path $assetRun 'assets\SurpriseRaven\SurpriseRaven\raven\frontend.json')) 'Frontend config must be staged.'
     $packReport = Get-Content -LiteralPath (Join-Path $assetRun 'SurpriseRaven-pck-report.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     Assert-True (@($packReport.entries | Where-Object { $_.path -eq 'res://SurpriseRaven/raven/textures/flame.png' }).Count -eq 1) 'PCK report must list staged raven media.'
-    foreach ($texture in @('ground','stairs','starfield')) {
-        Assert-True (@($packReport.entries | Where-Object path -eq "res://SurpriseRaven/raven/textures/$texture.webp").Count -eq 1) "PCK report must list the project texture $texture."
+    foreach ($texture in @('ground','stairs','sky')) {
+        Assert-True (@($packReport.entries | Where-Object path -eq "res://SurpriseRaven/raven/textures/$texture.webp").Count -eq 1) "PCK report must list the stage texture $texture."
     }
     $env:SURPRISE_RAVEN_TEST_FAIL_BUILD = 'STS2MenuControl'
     Run-Build -Extra @('-IncludeControlMods') -ShouldSucceed $false | Out-Null

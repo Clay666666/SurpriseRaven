@@ -39,22 +39,35 @@ internal static class RavenBirdGripArtHooks
         float hipY = Mathf.Lerp(first ? 20 : 18, first ? 18 : 20, Mathf.SmoothStep(0, 1, turn));
         var hip = grip.AffineInverse() * new Vector2(RavenBirdArtHooks.Feet.X + hipX, hipY);
         float bend = marching ? 1 - lift : 1;
+        float flex = near ? pose.March.NearSole : pose.March.FarSole;
         var hock = hip.Lerp(pad, 0.48f) + new Vector2(5 * Mathf.Cos(yaw), -1.5f - 2 * lift) * bend;
-        var ankle = pad + new Vector2(1.8f * Mathf.Cos(step * Mathf.Pi), -3.5f - 1.5f * lift) * bend;
+        float turnAxis = Mathf.Cos(step * Mathf.Pi);
+        var ankle = pad + new Vector2(1.8f * turnAxis, -3.5f - 1.5f * lift) * (bend * (1 - flex));
         Color skin = near ? Toes : Toes.Darkened(0.35f);
         foot.Stroke([hip, hock, ankle, pad], Ink, 4.4f);
         foot.Stroke([hip, hock, ankle, pad], skin, 2.5f);
+        float toeScale = marching ? 1 + .17f * lift : 1 - .50f * lift;
+        float toeDrop = (marching ? .65f : 2.5f) * lift;
+        var sole = foot;
+        if (flex > 0)
+        {
+            // Flex the complete toe fan at its ankle. Its longest foretoe
+            // defines the sole's direction against the painted hock-to-ankle bone.
+            var frontToe = pad + new Vector2(Claws[0].X * turnAxis * toeScale, Claws[0].Y + toeDrop);
+            var shin = ankle - hock;
+            var perpendicular = new Vector2(-shin.Y, shin.X) * turnAxis;
+            sole = foot.Around(ankle, (frontToe - ankle).AngleTo(perpendicular) * flex);
+        }
         for (int i = 0; i < Claws.Length; i++)
         {
             var toe = Claws[i];
-            float turnAxis = Mathf.Cos(step * Mathf.Pi);
             float fan = (i - 1.5f) * 3.8f * Mathf.Sin(step * Mathf.Pi);
-            float dx = (toe.X * turnAxis + fan) * (marching ? 1 + 0.17f * lift : 1 - 0.50f * lift);
+            float dx = (toe.X * turnAxis + fan) * toeScale;
             var knuckle = pad + new Vector2(dx * 0.61f, toe.Y - 2.8f - lift);
-            var tip = pad + new Vector2(dx, toe.Y + (marching ? 0.65f : 2.5f) * lift);
-            foot.Stroke([ankle, knuckle, tip], Ink, 3.0f);
-            foot.Stroke([ankle, knuckle, tip], skin, 1.65f);
-            foot.Stroke([tip, tip + new Vector2(Mathf.Sign(dx) * 0.9f, 1.5f)], RavenBirdArtHooks.Indigo, 1.2f);
+            var tip = pad + new Vector2(dx, toe.Y + toeDrop);
+            sole.Stroke([ankle, knuckle, tip], Ink, 3.0f);
+            sole.Stroke([ankle, knuckle, tip], skin, 1.65f);
+            sole.Stroke([tip, tip + new Vector2(Mathf.Sign(dx) * 0.9f, 1.5f)], RavenBirdArtHooks.Indigo, 1.2f);
         }
     }
 }

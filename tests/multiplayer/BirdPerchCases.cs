@@ -62,7 +62,7 @@ internal static class BirdPerchCases
         var bird = new RavenBirdMotion(RavenLayout.Perch, 7919) { ReducedMotion = reduced };
         double dt = 1d / fps;
         Vector2? restingMouse = reduced ? RavenLayout.Perch + new Vector2(240, 15) : null;
-        for (int i = 0; i < fps * 180 && bird.IdleAction != RavenIdleAction.WingFlap; i++) bird.Update(dt, restingMouse);
+        for (int i = 0; i < fps * 480 && bird.IdleAction != RavenIdleAction.WingFlap; i++) bird.Update(dt, restingMouse);
         Check(bird.IdleAction == RavenIdleAction.WingFlap, "Seeded quiet playback reaches the wing gesture");
         float peak = 0;
         int downstrokes = 0, frames = 0;

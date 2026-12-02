@@ -17,7 +17,7 @@ internal static class BirdHopCases
             bool airborne = false;
             float[] peaks = [0, 0];
             int frames = 0, openings = 0;
-            float peakElevationGain = 0;
+            float peakElevationGain = 0, peakElevation = 0;
             List<float> jawAngles = [];
             RavenBirdPose peakJawPose = default;
             bool jawOpen = false;
@@ -48,27 +48,33 @@ internal static class BirdHopCases
                 {
                     if (landings != 2 || airborne) throw new InvalidOperationException("The neck and bill stretch only after regripping");
                     var target = (pointer - bird.NeckWorld).Normalized();
-                    float elevationGain = Mathf.Asin(-bird.BeakDirection.Y) - Mathf.Asin(-target.Y);
-                    if (Math.Sign(bird.BeakDirection.X) != side || elevationGain < -.025f)
+                    float elevation = Mathf.Asin(-bird.BeakDirection.Y);
+                    float elevationGain = elevation - Mathf.Asin(-target.Y);
+                    if (Math.Sign(bird.BeakDirection.X) != side || bird.Pose.HeadStretch > .05f && elevationGain < -.005f)
                         throw new InvalidOperationException($"The bill must rise on its current side (side {side}, gain {elevationGain:F3}, {fps} fps)");
                     peakElevationGain = Math.Max(peakElevationGain, elevationGain);
+                    peakElevation = Math.Max(peakElevation, elevation);
                 }
                 if (!jawOpen && bird.Pose.Beak > .03f) openings++;
                 jawOpen = bird.Pose.Beak > .03f;
                 bird.Update(dt, pointer);
             }
-            Check(Math.Abs(frames * dt - 1.05) <= dt + .001, "Two hops, the open-bill hold and recovery finish in 1.05s");
-            Check(lifts == 2 && landings == 2 && peaks[0] > peaks[1] &&
-                (reduced ? peaks[0] is > 3 and < 5 : peaks[0] > 23), "Two distinct jump arcs respect reduced motion");
+            Check(Math.Abs(frames * dt - 1.15) <= dt + .001, "Two hops, the open-bill hold and recovery finish in 1.15s");
+            Check(lifts == 2 && landings == 2 && (reduced
+                ? peaks[0] is > 4.2f and < 4.5f && peaks[1] is > 3.3f and < 3.6f
+                : peaks[0] is > 33f and <= 34.01f && peaks[1] is > 26f and <= 27.01f),
+                "The two hop peaks reach 34 and 27 design pixels, with small reduced-motion arcs");
             float peak = jawAngles.Max();
             float drawn = MandibleAxis(default).AngleTo(MandibleAxis(peakJawPose));
             Check(Math.Abs(drawn + peak) < .001f, "The painted contour of the lower mandible reaches the measured opening angle");
             int full = jawAngles.FindIndex(angle => peak - angle < .00001f);
             int closes = jawAngles.FindIndex(full, angle => peak - angle >= .00001f);
-            Check(closes > full && Math.Abs((closes - full) * dt - .22) <= dt + .001,
-                "The painted lower mandible holds its maximum angle for 0.22s before closing");
-            Check(openings == 1 && (reduced ? Mathf.RadToDeg(peak) is > 10 and < 12 : Mathf.RadToDeg(peak) is > 41 and < 43)
-                && peakElevationGain > (reduced ? .07f : .48f), "Both headings lift and open the bill once with a stationary pointer");
+            Check(closes > full && Math.Abs((closes - full) * dt - .32) <= dt + .001,
+                "The painted lower mandible holds its maximum angle for 0.32s before closing");
+            Check(openings == 1 && (reduced ? Mathf.RadToDeg(peak) is > 10 and < 12 : Mathf.RadToDeg(peak) is > 49 and < 51)
+                && peakElevationGain > (reduced ? .09f : .73f)
+                && (reduced || Mathf.RadToDeg(peakElevation) is > 41 and < 43),
+                "Both headings lift the bill and open the jaw once with a stationary pointer");
             bird.Update(dt, pointer);
             Check(bird.Pose.Beak == 0 && bird.BeakDirection.Dot((pointer - bird.NeckWorld).Normalized()) > 0.998f,
                 "The bill closes and finishes on the pointer");

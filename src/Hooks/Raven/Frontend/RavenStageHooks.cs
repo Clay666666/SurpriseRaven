@@ -170,6 +170,12 @@ internal sealed partial class RavenStageHooks : Control
     private void AddBackdrop()
     {
         AddChild(new ColorRect { Color = new Color(0.04f, 0.05f, 0.09f), MouseFilter = MouseFilterEnum.Ignore, AnchorRight = 1, AnchorBottom = 1 });
-        if (RavenAssetsHooks.Texture("tex.starfield") is { } stars) AddChild(new RavenStarfieldHooks(stars));
+        if (RavenAssetsHooks.Texture("tex.sky") is { } sky)
+            AddChild(new TextureRect
+            {
+                Name = "Starfield", Texture = sky, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+                AnchorRight = 1, AnchorBottom = RavenLayout.GroundStart, MouseFilter = MouseFilterEnum.Ignore
+            });
     }
 }

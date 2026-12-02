@@ -15,13 +15,9 @@ internal static class PropVisualCases
                 && Mathf.IsEqualApprox(ground.Size.Y, viewport.Y / 3),
                 $"Stone covers both lower corners and the bottom third at {viewport}");
             var sky = RavenLayout.Sky(viewport);
-            Vector2 atlas = new(2048, 768);
-            var crop = RavenLayout.StarfieldCrop(atlas, sky.Size);
-            Check(sky.Position == Vector2.Zero && sky.Size.X == viewport.X && sky.End.Y == ground.Position.Y
-                && Mathf.IsEqualApprox(2 * crop.GetCenter().X, atlas.X) && Mathf.IsEqualApprox(crop.End.Y, atlas.Y)
-                && Mathf.IsEqualApprox(crop.Size.Aspect(), sky.Size.Aspect())
-                && (Mathf.IsEqualApprox(crop.Size.X, atlas.X) || Mathf.IsEqualApprox(crop.Size.Y, atlas.Y)),
-                $"Sky covers the upper band without distortion, centred horizontally and aligned to the horizon at {viewport}");
+            Check(sky.Position == Vector2.Zero && sky.Size.X == viewport.X
+                && sky.End.IsEqualApprox(new Vector2(viewport.X, ground.Position.Y)),
+                $"The full sky spans both sides of the viewport and meets the stone at {viewport}");
         }
         foreach (int fps in new[] { 30, 60, 144 }) CheckLight(fps);
         foreach (int count in new[] { 0, 3, 6 })

@@ -19,12 +19,6 @@ internal static class RavenLayout
     internal static Rect2 Ground(Vector2 viewport) =>
         new(0, viewport.Y * GroundStart, viewport.X, viewport.Y - viewport.Y * GroundStart);
 
-    internal static Rect2 StarfieldCrop(Vector2 source, Vector2 viewport)
-    {
-        if (viewport.X <= 0 || viewport.Y <= 0 || source.X <= 0 || source.Y <= 0) return default;
-        Vector2 visible = viewport / Math.Max(viewport.X / source.X, viewport.Y / source.Y);
-        return new((source.X - visible.X) / 2, source.Y - visible.Y, visible.X, visible.Y);
-    }
     internal static readonly Vector2[] Slots = [new(620, 932), new(850, 932), new(1080, 932), new(1310, 932)];
     // Everything the raven may cover while flying; it stays clear of the HUD corners and banner.
     internal static readonly Rect2 FlightArea = new(600, 150, 740, 880);
@@ -53,10 +47,12 @@ internal static class RavenLayout
     // Return out of the sky from the upper left, drop the reward over the ring (index 3, moving
     // right), climb the right side and glide back onto the lamp facing left.
     internal const int ReturnDrop = 3;
+    private const float DeliveryDepth = 1.08f;
     internal static readonly RavenRoutePoint[] ReturnRoute =
     [
-        new(new(660, 300), 0.42f, 0), new(new(700, 430), 0.62f, 0.8f), new(new(760, 640), 0.92f), new(new(850, 820), 1.08f),
-        new(new(1040, 700), 1.04f), new(new(1150, 500)), new(new(1070, 290)), new(Perch)
+        new(new(660, 300), DeliveryDepth, 0), new(new(700, 430), DeliveryDepth, 0.32f),
+        new(new(760, 640), DeliveryDepth), new(new(850, 820), DeliveryDepth),
+        new(new(1040, 700), DeliveryDepth), new(new(1150, 500)), new(new(1070, 290)), new(Perch)
     ];
 
     // First arrival: a short glide in from the right, landing on the finial.

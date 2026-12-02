@@ -53,7 +53,7 @@ internal static class RavenBirdArtHooks
         [new(-69, -42), new(-82, -41), new(-95, -42), new(-101, -41), new(-93, -36), new(-84, -33), new(-72, -33), new(-68, -36)];
     internal static Transform2D HeadTransform(float rotation) =>
         new Transform2D(rotation, Neck) * new Transform2D(0, -Neck);
-    internal static float JawAngle(in RavenBirdPose pose) => pose.Beak * (0.42f + 0.32f * pose.HeadStretch);
+    internal static float JawAngle(in RavenBirdPose pose) => pose.Beak * (0.42f + 0.45f * pose.HeadStretch);
 
     internal static void PaintBody(RavenPen pen, in RavenBirdPose pose)
     {

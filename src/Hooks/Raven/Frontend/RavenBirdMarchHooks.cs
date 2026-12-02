@@ -4,13 +4,16 @@ namespace SurpriseRaven.Hooks.Raven;
 
 // A and B identify the same two legs through the half turn. Pads are measured
 // from the moving body pivot in the projection of the starting stance.
-internal readonly record struct RavenMarchPose(int Axis, float Turn, float Offset, Vector2 A, Vector2 B, float KickA, float KickB)
+internal readonly record struct RavenMarchPose(int Axis, float Turn, float Offset, Vector2 A, Vector2 B,
+    float KickA, float KickB, float SoleA, float SoleB)
 {
     internal bool Active => Axis != 0;
     internal Vector2 NearPad => Turn < .5f ? A : B;
     internal Vector2 FarPad => Turn < .5f ? B : A;
     internal float NearKick => Turn < .5f ? KickA : KickB;
     internal float FarKick => Turn < .5f ? KickB : KickA;
+    internal float NearSole => Turn < .5f ? SoleA : SoleB;
+    internal float FarSole => Turn < .5f ? SoleB : SoleA;
     internal float Cos => Mathf.Cos(Mathf.Pi * Mathf.SmoothStep(0, 1, Turn));
     internal float Swing => NearKick - FarKick;
 }
@@ -80,17 +83,26 @@ internal sealed partial class RavenBirdMotion
         float stepTime = Mathf.Clamp(returning ? t - 2 * MarchStep - MarchTurn : t, 0, 2 * MarchStep) / MarchStep;
         float direction = returning ? 1 : -1;
         float start = returning ? -distance : 0;
-        float first = Mathf.Clamp(stepTime, 0, 1), second = Mathf.Clamp(stepTime - 1, 0, 1);
-        float kickA = Kick(first), kickB = Kick(second);
-        Vector2 Travel(float phase, float kick) => new(start + direction * (distance * Mathf.SmoothStep(.04f, .86f, phase)
-            + (reduced ? 8 : 34) * kick), -(reduced ? 5 : 15) * kick);
-        float body = start + direction * distance * .5f * (Mathf.SmoothStep(.22f, .98f, first) + Mathf.SmoothStep(.22f, .98f, second));
+        var first = StepAt(stepTime);
+        var second = StepAt(stepTime - 1);
+        Vector2 Travel(float reach, float kick) => new(start + direction * (distance * reach + (reduced ? 8 : 34) * kick),
+            -(reduced ? 5 : 15) * kick);
+        float body = start + direction * distance * .5f * (first.Weight + second.Weight);
         var pivot = Vector2.Right * body;
-        return new(axis, turn, axis * body, a + Travel(first, kickA) - pivot, b + Travel(second, kickB) - pivot,
-            kickA * (reduced ? .36f : 1) + swivelA, kickB * (reduced ? .36f : 1) + swivelB);
+        return new(axis, turn, axis * body, a + Travel(first.Reach, first.Kick) - pivot, b + Travel(second.Reach, second.Kick) - pivot,
+            first.Kick * (reduced ? .36f : 1) + swivelA, second.Kick * (reduced ? .36f : 1) + swivelB,
+            Mathf.SmoothStep(0, .58f, first.Kick), Mathf.SmoothStep(0, .58f, second.Kick));
     }
 
-    private static float Kick(float u) => Mathf.SmoothStep(.02f, .32f, u) * (1 - Mathf.SmoothStep(.49f, .88f, u));
+    private static (float Reach, float Weight, float Kick) StepAt(float phase)
+    {
+        const float peak = .32f, release = peak + .12f / MarchStep;
+        float rise = Mathf.SmoothStep(.02f, peak, phase);
+        float fall = Mathf.SmoothStep(release, .90f, phase);
+        // All three channels use the same hold. Even the hip stays still while
+        // the planted ankle and the outstretched toe frame the kick.
+        return (.47f * rise + .53f * fall, .36f * rise + .64f * fall, rise * (1 - fall));
+    }
 
     private static float MarchHeadFocus(float t) => Mathf.SmoothStep(0, .14f, t) * (1 - Mathf.SmoothStep(MarchLength - .20f, MarchLength, t));
 
@@ -102,17 +114,19 @@ internal sealed partial class RavenBirdMotion
         var pivot = fromPivot * (1 - Mathf.SmoothStep(0, .58f, elapsed));
         // Lower a lifted claw first. The other pad stays planted until it is its turn.
         bool firstA = cut.KickA >= cut.KickB;
-        (Vector2 Pad, float Kick) Plant(bool footA)
+        (Vector2 Pad, float Kick, float Sole) Plant(bool footA)
         {
             float u = Mathf.Clamp(elapsed / .29f - (footA == firstA ? 0 : 1), 0, 1);
             var from = fromPivot + (footA ? cut.A : cut.B);
             var to = RavenBirdGripArtHooks.Pad(endTurn, footA, 0);
-            float lift = Mathf.Clamp(Mathf.Abs(to.X - from.X) / 12, 0, 1) * Kick(u);
-            var pad = from.Lerp(to, Mathf.SmoothStep(0, 1, u)) + Vector2.Up * 4 * lift;
-            return (pad - pivot, (footA ? cut.KickA : cut.KickB) * (1 - u) + .25f * lift);
+            float weight = Mathf.SmoothStep(0, 1, u);
+            float sole = footA ? cut.SoleA : cut.SoleB;
+            float lift = Mathf.Clamp(Mathf.Abs(to.X - from.X) / 12, 0, 1) * (1 - sole) * Mathf.Sin(Mathf.Pi * weight);
+            var pad = from.Lerp(to, weight) + Vector2.Up * 4 * lift;
+            return (pad - pivot, (footA ? cut.KickA : cut.KickB) * (1 - weight) + .25f * lift, sole * (1 - weight));
         }
         var a = Plant(true);
         var b = Plant(false);
-        return new(cut.Axis, turn, cut.Axis * pivot.X, a.Pad, b.Pad, a.Kick, b.Kick);
+        return new(cut.Axis, turn, cut.Axis * pivot.X, a.Pad, b.Pad, a.Kick, b.Kick, a.Sole, b.Sole);
     }
 }

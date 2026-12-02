@@ -16,8 +16,8 @@
     await image.decode();
     return image;
   }
-  const [beta, before, flame, starfield, oldSky, ground, stairs] = await Promise.all([unpack(assets.beta), unpack(assets.before),
-    prepareRavenFlames(assets), loadImage(assets.starfield), assets.before ? loadImage(assets.sky) : null,
+  const [beta, before, flame, sky, ground, stairs] = await Promise.all([unpack(assets.beta), unpack(assets.before),
+    prepareRavenFlames(assets), loadImage(assets.sky),
     loadImage(assets.ground), loadImage(assets.stairs)]);
   if (!before) compare.disabled = true;
   let elapsed = 0, running = true, lastTick = null, previousDraw = -1;
@@ -72,15 +72,12 @@
     const c = buffer.ctx;
     c.fillStyle = '#090a12'; c.fillRect(0,0,...size);
     if (old) {
-      c.globalAlpha = .68; c.drawImage(oldSky,1024,380,2048,1152,0,0,...size); c.globalAlpha = 1;
+      c.globalAlpha = .68; c.drawImage(sky,1024,380,2048,1152,0,0,...size); c.globalAlpha = 1;
       const vignette = c.createRadialGradient(960,480,210,960,480,1120);
       vignette.addColorStop(0,'#12102336'); vignette.addColorStop(1,'#080919eb');
       c.fillStyle = vignette; c.fillRect(0,0,...size);
     } else {
-      const [, , width, height] = model.starfield;
-      const scale = Math.max(width/starfield.width, height/starfield.height);
-      const sw = width/scale, sh = height/scale;
-      c.drawImage(starfield,(starfield.width-sw)/2,starfield.height-sh,sw,sh,...model.starfield);
+      c.drawImage(sky,...model.sky);
       c.drawImage(ground, ...model.ground);
       model.groundLights.forEach((layer,i) => {
         c.globalAlpha = Math.round(values[6+i][0]*3)/3;
