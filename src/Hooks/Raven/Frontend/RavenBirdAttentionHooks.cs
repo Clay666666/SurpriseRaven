@@ -155,14 +155,14 @@ internal sealed partial class RavenBirdMotion
         if (_nextRuffle < 0.35 && !ReducedMotion && !Turning) ruffle = Math.Max(ruffle, Mathf.Sin((float)(_nextRuffle / 0.35) * Mathf.Pi));
         _pose.Ruffle = Lag(_pose.Ruffle, ruffle, dt, 0.045f);
         Rotation = (_pitch - 0.08f * _pose.Crouch + 0.035f * (foot - farFoot)) * (Turning ? _turnFrom : Facing);
-        Rotation -= .065f * Facing * Mathf.Abs(_pose.March.Swing);
+        Rotation -= MarchLean * Facing * Mathf.Abs(_pose.March.Swing);
         float breathe = Mathf.Sin((float)(_idle * Mathf.Tau / 3.4)) * (ReducedMotion ? 0.35f : 1.5f) * (1 - _pose.Flight);
         breathe *= 1 - Math.Max(_pose.March.SoleA, _pose.March.SoleB);
         _bob = 0;
         // The feet grip the finial. Breathing and crouching compress the torso
         // above that joint; rotation and side changes pivot about it as well.
         _bodyStretch = 1 - (breathe + 5 * _pose.Crouch + hop.Bend + 2.5f * spread * (1 - beat)) / 76f;
-        _bodyStretch += .08f * Mathf.Abs(_pose.March.Swing);
+        _bodyStretch += MarchRise * Mathf.Abs(_pose.March.Swing);
         Vector2 feet = PerchPoint + RavenBirdArtHooks.Feet + new Vector2(_pose.March.Offset, -HopHeight);
         Position = feet - Transform.BasisXform(RavenBirdArtHooks.Feet);
         // Body pitch and compression take place above a stationary lamp cap.

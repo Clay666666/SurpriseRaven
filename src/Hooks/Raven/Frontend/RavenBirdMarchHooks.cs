@@ -21,6 +21,7 @@ internal readonly record struct RavenMarchPose(int Axis, float Turn, float Offse
 internal sealed partial class RavenBirdMotion
 {
     private const float MarchStep = .53f, MarchTurn = .54f, MarchLength = 4 * MarchStep + MarchTurn;
+    private const float MarchLean = .065f, MarchRise = .08f;
     private int _marchAxis;
     private RavenMarchPose _cutMarch;
     private float _marchRecovery;
@@ -71,7 +72,7 @@ internal sealed partial class RavenBirdMotion
 
     private static RavenMarchPose MarchAt(float t, int axis, bool reduced)
     {
-        float distance = reduced ? 12 : 22;
+        float distance = reduced ? 8 : 12;
         float turn = Mathf.Clamp((t - 2 * MarchStep) / MarchTurn, 0, 1);
         // Pivot first on one forefoot and then the other. The supporting pad
         // has no displacement until the opposite foot is back on the bronze.
@@ -85,12 +86,25 @@ internal sealed partial class RavenBirdMotion
         float start = returning ? -distance : 0;
         var first = StepAt(stepTime);
         var second = StepAt(stepTime - 1);
-        Vector2 Travel(float reach, float kick) => new(start + direction * (distance * reach + (reduced ? 8 : 34) * kick),
-            -(reduced ? 5 : 15) * kick);
+        float height = reduced ? 5 : 15, strength = reduced ? .36f : 1;
+        Vector2 Travel(float reach, float kick, Vector2 pad, bool firstLeg)
+        {
+            // Place the held ankle inside this leg's own reach, measured from
+            // its hip with the same lean and rise the torso has at that instant.
+            var hip = RavenBirdLegRigHooks.Hip(returning ? 1 : 0, firstLeg) - RavenBirdArtHooks.Feet;
+            hip.Y *= 1 + MarchRise * strength;
+            hip = hip.Rotated(direction * MarchLean * strength);
+            float bodyAtPeak = start + direction * distance * .5f * ((firstLeg ? 0 : 1) + .36f);
+            float dy = pad.Y - height - hip.Y;
+            float span = RavenBirdLegRigHooks.Upper + RavenBirdLegRigHooks.Lower - (reduced ? 2.3f : .22f);
+            float peakX = bodyAtPeak + hip.X + direction * Mathf.Sqrt(Math.Max(0, span * span - dy * dy));
+            float swing = peakX - (pad.X + start + direction * distance * .47f);
+            return new(start + direction * distance * reach + swing * kick, -height * kick);
+        }
         float body = start + direction * distance * .5f * (first.Weight + second.Weight);
         var pivot = Vector2.Right * body;
-        return new(axis, turn, axis * body, a + Travel(first.Reach, first.Kick) - pivot, b + Travel(second.Reach, second.Kick) - pivot,
-            first.Kick * (reduced ? .36f : 1) + swivelA, second.Kick * (reduced ? .36f : 1) + swivelB,
+        return new(axis, turn, axis * body, a + Travel(first.Reach, first.Kick, a, true) - pivot, b + Travel(second.Reach, second.Kick, b, false) - pivot,
+            first.Kick * strength + swivelA, second.Kick * strength + swivelB,
             Mathf.SmoothStep(0, .58f, first.Kick), Mathf.SmoothStep(0, .58f, second.Kick));
     }
 

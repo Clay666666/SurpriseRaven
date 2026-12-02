@@ -27,7 +27,7 @@ internal static class RavenBirdGripArtHooks
 
     internal static void Paint(RavenPen body, in RavenBirdPose pose, bool near)
     {
-        float turn = pose.PerchTurn, yaw = Mathf.Pi * Mathf.SmoothStep(0, 1, turn);
+        float turn = pose.PerchTurn;
         bool first = turn < 0.5f ? near : !near;
         float lift = first ? pose.FootLift : pose.FarFootLift, step = Step(turn, first);
         bool marching = pose.March.Active;
@@ -35,14 +35,12 @@ internal static class RavenBirdGripArtHooks
         var pad = marching ? (near ? pose.March.NearPad : pose.March.FarPad) : Pad(turn, first, lift);
         var grip = pose.GripToBody == default ? new Transform2D(0, RavenBirdArtHooks.Feet) : pose.GripToBody;
         var foot = body.With(grip);
-        float hipX = Mathf.Cos(yaw) * (first ? 2 : 10) + Mathf.Sin(yaw) * (first ? -11 : 11);
-        float hipY = Mathf.Lerp(first ? 20 : 18, first ? 18 : 20, Mathf.SmoothStep(0, 1, turn));
-        var hip = grip.AffineInverse() * new Vector2(RavenBirdArtHooks.Feet.X + hipX, hipY);
+        var socket = grip.AffineInverse() * RavenBirdLegRigHooks.Hip(turn, first);
         float bend = marching ? 1 - lift : 1;
         float flex = near ? pose.March.NearSole : pose.March.FarSole;
-        var hock = hip.Lerp(pad, 0.48f) + new Vector2(5 * Mathf.Cos(yaw), -1.5f - 2 * lift) * bend;
         float turnAxis = Mathf.Cos(step * Mathf.Pi);
         var ankle = pad + new Vector2(1.8f * turnAxis, -3.5f - 1.5f * lift) * (bend * (1 - flex));
+        var (hip, hock) = RavenBirdLegRigHooks.Solve(socket, ankle, turn);
         Color skin = near ? Toes : Toes.Darkened(0.35f);
         foot.Stroke([hip, hock, ankle, pad], Ink, 4.4f);
         foot.Stroke([hip, hock, ankle, pad], skin, 2.5f);
