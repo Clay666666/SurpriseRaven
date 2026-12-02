@@ -56,9 +56,9 @@ internal sealed partial class RavenBirdMotion
             + Bend(t, SecondLand, 0.56f, 0.59f);
         if (IdleAction == RavenIdleAction.DoubleHopStretch)
         {
-            _pose.HeadStretch = Mathf.SmoothStep(0.59f, 0.69f, t) * (1 - Mathf.SmoothStep(0.73f, 0.89f, t)) * motion;
-            float gape = Mathf.SmoothStep(0.63f, 0.70f, t) * (1 - Mathf.SmoothStep(0.75f, 0.84f, t));
-            _pose.Beak = Math.Max(_pose.Beak, gape * (ReducedMotion ? 0.32f : 0.94f));
+            _pose.HeadStretch = Mathf.SmoothStep(0.59f, 0.69f, t) * (1 - Mathf.SmoothStep(0.93f, 1.04f, t)) * motion;
+            float gape = Mathf.SmoothStep(0.63f, 0.70f, t) * (1 - Mathf.SmoothStep(0.92f, 1.01f, t));
+            _pose.Beak = Math.Max(_pose.Beak, gape * (ReducedMotion ? 0.40f : 1));
         }
         return (6.5f * bend * motion, 0.65f * (one + two) * motion);
     }

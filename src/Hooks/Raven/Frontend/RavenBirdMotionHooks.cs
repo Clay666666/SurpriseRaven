@@ -35,7 +35,7 @@ internal sealed partial class RavenBirdMotion
     internal RavenBirdPose Pose => _pose;
     internal float WingPhase => (float)_phase;
     internal float WingHz => _hz;
-    internal Vector2 Scale => new((Turning ? _turnFrom : MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing)) * Depth, _bodyStretch * Depth);
+    internal Vector2 Scale => new((_pose.March.Active ? _pose.March.Axis : Turning ? _turnFrom : MathF.CopySign(Math.Max(0.02f, Mathf.Abs(Facing)), Facing)) * Depth, _bodyStretch * Depth);
     internal Transform2D Transform => new(Rotation, Scale, 0, Position);
     internal Vector2 FootPivot => Transform * RavenBirdArtHooks.Feet;
 
@@ -43,7 +43,7 @@ internal sealed partial class RavenBirdMotion
     {
         // Already arriving at the perch: let the landing settle instead of snapping.
         if (Visible && _path is not null && _landing) return;
-        if (Visible && _path is null && (HopHeight > 0 || FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4)) return;
+        if (Visible && _path is null && (_pose.March.Active || HopHeight > 0 || FootPivot.DistanceTo(PerchPoint + RavenBirdArtHooks.Feet) < 4)) return;
         PlaceOnPerch();
     }
 
@@ -72,13 +72,13 @@ internal sealed partial class RavenBirdMotion
         PupilOffset = Vector2.Zero;
         _pose = default;
         ResetAttention();
-        ClearHop();
+        ClearPerchGestures();
     }
     internal void Fly(IReadOnlyList<RavenRoutePoint> route, double duration, int anchorIndex = -1, float anchorAt = 0)
     {
         _travelAngle = WorldAngle;
         ResetAttention();
-        ClearHop();
+        ClearPerchGestures();
         _contactAt = anchorIndex < 0 ? -1 : duration * anchorAt;
         _landing = route[^1].At.DistanceTo(PerchPoint) < 1;
         _flightTime = 0;
@@ -118,7 +118,7 @@ internal sealed partial class RavenBirdMotion
         Visible = true;
     }
 
-    internal void Away() { _path = null; Visible = false; _bob = 0; ResetAttention(); ClearHop(); }
+    internal void Away() { _path = null; Visible = false; _bob = 0; ResetAttention(); ClearPerchGestures(); }
 
     internal void Update(double delta, Vector2? pointer = null)
     {

@@ -111,10 +111,10 @@ internal static class BirdCircleCases
         for (int i = 0; i < fps * 20; i++)
         {
             bird.Update(1d / fps, target);
-            if (i >= fps && bird.IdleAction != RavenIdleAction.DoubleHopStretch)
+            if (i >= fps && bird.Pose.IdleHeadFocus == 0 && bird.Pose.HeadStretch == 0)
                 min = Math.Min(min, Direction(bird).Dot((target - bird.NeckWorld).Normalized()));
         }
-        Check(min > .998f, "A stationary pointer keeps its bearing between double-hop gestures");
+        Check(min > .998f, "A stationary pointer keeps its bearing between head gestures");
     }
 
     private static void CheckFlightLook(int fps)

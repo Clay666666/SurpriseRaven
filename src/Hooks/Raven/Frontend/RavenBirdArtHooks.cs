@@ -9,7 +9,8 @@ internal struct RavenBirdPose
     internal float PerchTurn, WingSpread, PerchWingLift, WingDrive;
     internal float WingFacing;
     internal Vector2 NeckOffset;
-    internal float HeadStretch;
+    internal RavenMarchPose March;
+    internal float HeadStretch, IdleHeadFocus;
     internal Transform2D GripToBody;
 }
 
@@ -52,6 +53,7 @@ internal static class RavenBirdArtHooks
         [new(-69, -42), new(-82, -41), new(-95, -42), new(-101, -41), new(-93, -36), new(-84, -33), new(-72, -33), new(-68, -36)];
     internal static Transform2D HeadTransform(float rotation) =>
         new Transform2D(rotation, Neck) * new Transform2D(0, -Neck);
+    internal static float JawAngle(in RavenBirdPose pose) => pose.Beak * (0.42f + 0.32f * pose.HeadStretch);
 
     internal static void PaintBody(RavenPen pen, in RavenBirdPose pose)
     {
@@ -89,6 +91,20 @@ internal static class RavenBirdArtHooks
 
     internal static void PaintHead(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset)
     {
+        if (RavenBirdMarchHeadHooks.Profile(pose) < .99999f)
+            RavenBirdMarchHeadHooks.Paint(pen, pose);
+        else PaintProfile(pen, pose);
+        PaintEye(pen, pose, pupilOffset);
+    }
+
+    internal static void PaintEye(RavenPen pen, in RavenBirdPose pose, Vector2 pupilOffset)
+    {
+        var offset = RavenBirdMarchHeadHooks.NearEye(pose) - RavenBirdEyeHooks.Center;
+        RavenBirdEyeHooks.Paint(pen.At(offset), pose.Blink, pupilOffset);
+    }
+
+    internal static void PaintProfile(RavenPen pen, in RavenBirdPose pose)
+    {
         pen.Ramp(Head, Indigo, Shadow, new Vector2(-49, -65), new Vector2(-51, -17));
         pen.Fill([new(-72, -55), new(-64, -62), new(-54, -65), new(-41, -64), new(-32, -59),
             new(-42, -60), new(-34, -55), new(-51, -59), new(-65, -58)], Sheen);
@@ -99,7 +115,7 @@ internal static class RavenBirdArtHooks
         pen.Fill([new(-59, -29), new(-55, -26), new(-53, -19), new(-57, -21)], CandleRim);
         pen.Stroke(Head, Ink, 2.8f, true);
 
-        var jaw = pen.Around(new Vector2(-71, -40.4f), -0.42f * pose.Beak);
+        var jaw = pen.Around(new Vector2(-71, -40.4f), -JawAngle(pose));
         jaw.Ink(Mandible, new Color(0.27f, 0.24f, 0.26f), 2.3f);
         jaw.Fill([new(-98, -40), new(-84, -37), new(-73, -37), new(-83, -35)], CandleRim);
         pen.Ink(Bill, new Color(0.19f, 0.20f, 0.26f), 2.9f);
@@ -116,7 +132,6 @@ internal static class RavenBirdArtHooks
         pen.Stroke([new(-68.4f, -50.7f), new(-65.5f, -48.7f), new(-62.2f, -48.8f)],
             CandleRim.Darkened(0.22f), 1.1f);
         pen.Stroke([new(-54, -43.5f), new(-49, -46.1f), new(-45, -45.4f)], Indigo, 1.35f);
-        RavenBirdEyeHooks.Paint(pen, pose.Blink, pupilOffset);
     }
 
     private static readonly (Vector2 Tucked, Vector2 Standing)[] Toes =

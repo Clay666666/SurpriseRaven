@@ -7,6 +7,8 @@ internal static class BirdPerchCases
     internal static void Run(int fps)
     {
         BirdWingCases.Run(fps);
+        BirdMarchCases.Run(fps);
+        BirdMirroredIdleCases.Run(fps);
         var bird = new RavenBirdMotion(RavenLayout.Perch, 17);
         double dt = 1d / fps;
         foreach (int side in new[] { 1, -1 })
@@ -86,7 +88,8 @@ internal static class BirdPerchCases
             "The second beat tapers and both strokes finish within the 0.72s stretch");
         for (int i = 0; i < fps / 2; i++) bird.Update(dt, restingMouse);
         Check(bird.Pose.WingSpread == 0, "The idle wings finish folded");
-        for (int i = 0; i < fps * 180 && bird.Pose.WingSpread < peak / 2; i++) bird.Update(dt, restingMouse);
+        for (int i = 0; i < fps * 300 && (bird.IdleAction != RavenIdleAction.WingFlap || bird.Pose.WingSpread < peak / 2); i++)
+            bird.Update(dt, restingMouse);
         Check(bird.IdleAction == RavenIdleAction.WingFlap, "The next wing gesture can be interrupted in mid-stroke");
         if (reduced)
         {

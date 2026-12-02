@@ -28,11 +28,12 @@ internal static class BirdOfferingGazeCases
             if (bird.IdleAction != RavenIdleAction.DoubleHopStretch ||
                 (stretching ? bird.Pose.Beak < .5f : bird.HopHeight < 4)) continue;
             float height = bird.HopHeight;
+            var forward = Vector2.Left * Math.Sign(bird.Facing);
             bird.SetOfferingGaze(true);
             Check(bird.IdleAction == RavenIdleAction.None && bird.Pose.HeadStretch == 0 && bird.Pose.Beak == 0 && bird.HopHeight == height,
                 "Immediate settlement closes the bill on the same frame and preserves airborne height");
             for (int i = 0; i < 60; i++) bird.Update(dt, RavenLayout.Perch + Vector2.Right * 450);
-            Check(bird.HopHeight == 0 && bird.Pose.HeadStretch == 0 && bird.BeakDirection.Dot(Vector2.Left) > .94f,
+            Check(bird.HopHeight == 0 && bird.Pose.HeadStretch == 0 && bird.BeakDirection.Dot(forward) > .94f,
                 "An interrupted hop finishes its current landing and faces forward");
             return;
         }

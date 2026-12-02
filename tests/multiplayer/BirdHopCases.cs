@@ -17,11 +17,15 @@ internal static class BirdHopCases
             bool airborne = false;
             float[] peaks = [0, 0];
             int frames = 0, openings = 0;
-            float peakElevationGain = 0, maxGape = 0;
+            float peakElevationGain = 0;
+            List<float> jawAngles = [];
+            RavenBirdPose peakJawPose = default;
             bool jawOpen = false;
             while (bird.IdleAction == RavenIdleAction.DoubleHopStretch)
             {
                 frames++;
+                jawAngles.Add(RavenBirdArtHooks.JawAngle(bird.Pose));
+                if (jawAngles[^1] > RavenBirdArtHooks.JawAngle(peakJawPose)) peakJawPose = bird.Pose;
                 if (bird.HopHeight > 0.001f)
                 {
                     if (!airborne) lifts++;
@@ -48,16 +52,22 @@ internal static class BirdHopCases
                     if (Math.Sign(bird.BeakDirection.X) != side || elevationGain < -.025f)
                         throw new InvalidOperationException($"The bill must rise on its current side (side {side}, gain {elevationGain:F3}, {fps} fps)");
                     peakElevationGain = Math.Max(peakElevationGain, elevationGain);
-                    maxGape = Math.Max(maxGape, bird.Pose.Beak);
                 }
                 if (!jawOpen && bird.Pose.Beak > .03f) openings++;
                 jawOpen = bird.Pose.Beak > .03f;
                 bird.Update(dt, pointer);
             }
-            Check(Math.Abs(frames * dt - .90) <= dt + .001, "The entire double hop and bill stretch finishes in 0.90s");
+            Check(Math.Abs(frames * dt - 1.05) <= dt + .001, "Two hops, the open-bill hold and recovery finish in 1.05s");
             Check(lifts == 2 && landings == 2 && peaks[0] > peaks[1] &&
                 (reduced ? peaks[0] is > 3 and < 5 : peaks[0] > 23), "Two distinct jump arcs respect reduced motion");
-            Check(openings == 1 && (reduced ? maxGape is > .26f and <= .33f : maxGape > .82f)
+            float peak = jawAngles.Max();
+            float drawn = MandibleAxis(default).AngleTo(MandibleAxis(peakJawPose));
+            Check(Math.Abs(drawn + peak) < .001f, "The painted contour of the lower mandible reaches the measured opening angle");
+            int full = jawAngles.FindIndex(angle => peak - angle < .00001f);
+            int closes = jawAngles.FindIndex(full, angle => peak - angle >= .00001f);
+            Check(closes > full && Math.Abs((closes - full) * dt - .22) <= dt + .001,
+                "The painted lower mandible holds its maximum angle for 0.22s before closing");
+            Check(openings == 1 && (reduced ? Mathf.RadToDeg(peak) is > 10 and < 12 : Mathf.RadToDeg(peak) is > 41 and < 43)
                 && peakElevationGain > (reduced ? .07f : .48f), "Both headings lift and open the bill once with a stationary pointer");
             bird.Update(dt, pointer);
             Check(bird.Pose.Beak == 0 && bird.BeakDirection.Dot((pointer - bird.NeckWorld).Normalized()) > 0.998f,
@@ -77,6 +87,25 @@ internal static class BirdHopCases
                 for (int i = 0; i < 360 * fps && bird.IdleAction != RavenIdleAction.DoubleHopStretch; i++) bird.Update(dt, pointer);
                 Check(bird.IdleAction == RavenIdleAction.DoubleHopStretch, "The random idle pool includes the double hop");
             }
+        }
+    }
+
+    private static Vector2 MandibleAxis(RavenBirdPose pose)
+    {
+        var painter = new Mandible();
+        RavenBirdArtHooks.PaintHead(new RavenPen(painter), pose, Vector2.Zero);
+        if (painter.Axis.IsZeroApprox()) throw new InvalidOperationException("No lower mandible outline was painted");
+        return painter.Axis;
+    }
+
+    private sealed class Mandible : IRavenPainter
+    {
+        internal Vector2 Axis { get; private set; }
+        public void Fill(Vector2[] points, Color color) { }
+        public void Shade(Vector2[] points, Color[] colors) { }
+        public void Stroke(Vector2[] points, Color color, float width, bool closed)
+        {
+            if (closed && points.Length == 8 && Math.Abs(width - 2.3f) < .001f) Axis = points[3] - points[0];
         }
     }
 }

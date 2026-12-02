@@ -60,8 +60,9 @@ internal static class RavenBirdTurnArtHooks
         PaintTail(pen.With(tail).Around(TailRoot, pose.Tail));
         PaintWing(pen, view, pose, near: false, shadow: true);
         RavenBirdGripArtHooks.Paint(pen, pose, near: false);
-        RavenBirdGripArtHooks.Paint(pen, pose, near: true);
+        if (pose.March.NearKick <= .05f) RavenBirdGripArtHooks.Paint(pen, pose, near: true);
         Torso(pen, view);
+        if (pose.March.NearKick > .05f) RavenBirdGripArtHooks.Paint(pen, pose, near: true);
         // Both shoulder ridges are visible from the front. Reveal the back
         // wing before the depth ordering swaps, so the lit face stays continuous.
         float exposed = Mathf.SmoothStep(0.70f, 0.985f, view.Sin);
@@ -118,6 +119,7 @@ internal static class RavenBirdTurnArtHooks
         var thickness = new Vector2(-flank * 0.84f * view.Sin, 1 - 0.23f * view.Sin);
         var wing = pen.With(view.Around(WingRoot, shoulder, along, thickness));
         var bones = new RavenBirdWingRigHooks(pose, far: !near, WingRoot);
-        RavenBirdWingArtHooks.Paint(wing.Around(WingRoot, -0.12f * pose.Ruffle), bones, shadow);
+        float swing = (near ? 1 : -1) * .13f * pose.March.Swing;
+        RavenBirdWingArtHooks.Paint(wing.Around(WingRoot, swing - 0.12f * pose.Ruffle), bones, shadow);
     }
 }

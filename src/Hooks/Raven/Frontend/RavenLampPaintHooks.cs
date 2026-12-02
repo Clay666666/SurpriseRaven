@@ -38,6 +38,10 @@ internal static class RavenLampPaintHooks
         post.Ink([new(-20, 276), new(19, 276), new(23, 282), new(16, 289), new(12, 308), new(0, 319), new(-13, 307), new(-17, 288), new(-23, 283)], Copper, 4);
         post.Fill([new(-18, 280), new(16, 280), new(9, 285), new(-16, 285)], Worn);
         post.Fill([new(4, 289), new(15, 287), new(10, 305), new(0, 314)], Deep);
+        // A narrow bronze perch gives both planted claws purchase on their way out and back.
+        post.Ink([new(-45, 276), new(45, 276), new(45, 279), new(39, 281),
+            new(18, 281), new(14, 284), new(-14, 284), new(-18, 281), new(-39, 281), new(-45, 279)], Copper.Darkened(.38f), 2.5f);
+        post.Stroke([new(-43, 276.5f), new(41, 276.5f)], Copper, 1.4f);
     }
 
     internal static void LanternLight(RavenPen pen, float x, float strength)

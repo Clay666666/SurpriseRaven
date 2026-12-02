@@ -6,8 +6,7 @@ internal static class RavenBirdGazeHooks
 {
     internal const float FollowSeconds = 0.12f, ReturnSeconds = 0.19f, CenterRadius = 0.00001f, SideThreshold = 0.12f;
 
-    // Place the original neck on its joint and rotate the measured neck-to-bill
-    // axis onto the world ray. The head always keeps the bird's uniform depth.
+    // Aim the neck-to-bill axis along the world ray while keeping the head at uniform scale.
     internal static Transform2D PlaceHead(Vector2 neck, float bearing, int side, float depth)
     {
         Vector2 axis = RavenBirdArtHooks.BeakAxis * new Vector2(side, 1);
@@ -43,8 +42,7 @@ internal sealed partial class RavenBirdMotion
     }
     internal Transform2D NaturalHeadWorld => RavenBirdGazeHooks.PlaceHead(NeckWorld, NaturalAngle, BodySide, Depth);
 
-    // At the grip, rotate the whole bird about its contacting beak tip by
-    // translating its body and head together. This leaves all gaze bearings free.
+    // At the grip, translate the body and head together around the contacting tip.
     internal float GrabAnchorWeight
     {
         get
@@ -56,7 +54,11 @@ internal sealed partial class RavenBirdMotion
     }
     internal Vector2 GrabTip => OfferingCenter - Vector2.Down * (19 * Depth);
 
-    private float WorldAngle => GazeLocked ? OfferingAngle : Mathf.LerpAngle(NaturalAngle, _aimAngle, _aimWeight);
+    private float TrackingWeight => _aimWeight * (1 - _pose.IdleHeadFocus);
+    // Choose the pointer arc from the resting neck before applying the gesture's turn.
+    internal float IdleHeadTurn => _pose.IdleHeadFocus > 0 && !_pose.March.Active ? _pose.Head * BodySide : 0;
+    private float WorldAngle => GazeLocked ? OfferingAngle :
+        Mathf.LerpAngle(NaturalAngle - IdleHeadTurn, _aimAngle, TrackingWeight) + IdleHeadTurn * (1 - TrackingWeight);
     internal Vector2 BeakDirection => (BeakPosition - NeckWorld).Normalized();
     internal Transform2D HeadWorld
     {
@@ -69,7 +71,8 @@ internal sealed partial class RavenBirdMotion
                 float target = Math.Min(Mathf.Pi / 2, Math.Max(0, elevation) + StretchLiftRadians);
                 angle += (Mathf.Cos(angle) < 0 ? 1 : -1) * (target - elevation) * _pose.HeadStretch;
             }
-            return RavenBirdGazeHooks.PlaceHead(NeckWorld, angle, GazeLocked || _aimWeight > 0.5f ? _headSide : BodySide, Depth);
+            float sideWeight = IdleHeadTurn != 0 ? _aimWeight : TrackingWeight;
+            return RavenBirdGazeHooks.PlaceHead(NeckWorld, angle, GazeLocked || sideWeight > 0.5f ? _headSide : BodySide, Depth);
         }
     }
 
@@ -111,6 +114,7 @@ internal sealed partial class RavenBirdMotion
         _hasPointer = false;
         if (locked)
         {
+            ResetIdleHead();
             if (IdleAction != RavenIdleAction.None) EndIdle();
             _aimWeight = 0;
             _headSide = BodySide;
@@ -183,7 +187,8 @@ internal sealed partial class RavenBirdMotion
             Position += (naturalTip - BeakPosition) * grip;
         }
         Vector2? eyeTarget = pointer ?? (Flying && _contactAt >= 0 ? (_landing ? RavenLayout.Altar : OfferingCenter) : null);
-        var desired = RavenBirdEyeHooks.Offset(HeadWorld, eyeTarget);
+        var eyeSocket = HeadWorld.TranslatedLocal(RavenBirdMarchHeadHooks.NearEye(_pose) - RavenBirdEyeHooks.Center);
+        var desired = RavenBirdEyeHooks.Offset(eyeSocket, eyeTarget) * RavenBirdMarchHeadHooks.Profile(_pose);
         PupilOffset = PupilOffset.Lerp(desired, 1 - Mathf.Exp(-dt / 0.038f));
     }
 }
