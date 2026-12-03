@@ -20,7 +20,7 @@ internal static class RavenSharedMapGateHooks
     private static int _generation;
     private static string? _sourceRoom;
     internal static bool HasDeferredProceed => _map is not null && !_fromTopBar;
-    private static bool BlockTravel => RavenSharedNetworkHooks.BlocksMap
+    internal static bool BlockTravel => RavenSharedNetworkHooks.BlocksMap
         || RavenSharedNetworkHooks.IsMultiplayer && RavenAcquisitionHooks.HasPendingSharedAcquisition;
     private static string? CurrentRoom => RunManager.Instance.DebugOnlyGetState()?.Players.FirstOrDefault() is { } player
         ? RavenServiceHooks.RoomKey(player) : null;
@@ -63,6 +63,7 @@ internal static class RavenSharedMapGateHooks
             }
             return;
         }
+        if (RavenCrystalSphereProceedHooks.TryResume()) return;
         if (_advance is null && _map is null) return;
         if (RavenSharedNetworkHooks.LocalPlayer is not { } player) { Reset(); return; }
         if (_advance is { } advance)
@@ -84,12 +85,17 @@ internal static class RavenSharedMapGateHooks
             map.Open(_fromTopBar);
     }
 
-    internal static void Reset()
+    internal static void DiscardMapOpen()
     {
         _map = null;
+        _mapRoom = null;
+        _lastOpened = null;
+    }
+
+    internal static void Reset()
+    {
+        DiscardMapOpen();
         _advance = null;
         _sourceRoom = null;
-        _lastOpened = null;
-        _mapRoom = null;
     }
 }

@@ -12,7 +12,6 @@ internal static partial class RavenReplayRoomHooks
 {
     private static AbstractRoom? _awardedChest, _completedCombat, _terminalRoom;
     private static NRewardsScreen? _terminalRewards, _acceptedRewards;
-    private static readonly System.Reflection.FieldInfo? Screens = AccessTools.Field(typeof(NOverlayStack), "_overlays");
 
     internal static bool SupportsRoom(AbstractRoom? room) => room is TreasureRoom
         or CombatRoom { RoomType: RoomType.Elite or RoomType.Monster, IsPreFinished: true, ParentEventId: null };
@@ -61,7 +60,7 @@ internal static partial class RavenReplayRoomHooks
             reason = "unsupported or nested source room";
             return false;
         }
-        if (NOverlayStack.Instance is not { } stack || Screens?.GetValue(stack) is not IEnumerable<IOverlayScreen> overlays)
+        if (NOverlayStack.Instance is not { } stack || RavenOverlayHooks.NativeScreens(stack) is not { } overlays)
         {
             reason = "reward stack unavailable";
             return false;

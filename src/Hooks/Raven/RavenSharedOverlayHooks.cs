@@ -3,7 +3,6 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
-using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.Map;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
@@ -25,15 +24,16 @@ internal static class RavenSharedOverlayHooks
             || run.MerchantRoom?.Inventory?.IsOpen == true
             || RunManager.Instance.TreasureRoomRelicSynchronizer?.CurrentRelics is not null
             || run.TreasureRoom is { } treasure && TreasurePicking.GetValue(treasure) is true) return false;
-        if (NEventRoom.Instance is not null && !RavenSharedMapGateHooks.HasDeferredProceed)
+        bool deferred = RavenSharedMapGateHooks.HasDeferredProceed;
+        if (!RavenOverlayHooks.CanCoverStack(stack, deferred)) return false;
+        if (NEventRoom.Instance is not null && !deferred && !RavenCrystalSphereHooks.IsSettled(stack.Peek()))
         {
             var localEvent = RunManager.Instance.EventSynchronizer?.Events.FirstOrDefault(
                 e => ReferenceEquals(e.Owner, RavenSharedNetworkHooks.LocalPlayer));
             if (localEvent is null || !localEvent.IsFinished && (localEvent.CurrentOptions.Count == 0
                 || localEvent.CurrentOptions.Any(option => !option.IsProceed))) return false;
         }
-        return stack.ScreenCount == 0
-            || stack.Peek() is NRewardsScreen rewards && (rewards.IsComplete || RavenSharedMapGateHooks.HasDeferredProceed);
+        return true;
     }
 
     internal static void Tick()

@@ -54,6 +54,7 @@ internal static class RavenMapGateHooks
 
     internal static void TryResume()
     {
+        if (RavenCrystalSphereProceedHooks.TryResume()) return;
         if (_deferred is null) return;
         if (!GodotObject.IsInstanceValid(_deferred) || !ReferenceEquals(_deferred, NMapScreen.Instance)
             || !RavenServiceHooks.IsSingleplayer)
