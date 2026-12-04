@@ -29,7 +29,6 @@ internal sealed partial class RavenSharedPanelHooks : Control, IOverlayScreen
     private readonly RavenSharedPresentationHooks _view = new();
     private RavenRoundPlan? _presentation;
     private RelicModel? _draggedStake;
-    private long _lastSecond = -1;
     private string? _awaiting;
     internal long OpportunityId => _view.Opportunity;
     internal bool PlayingSwallow => _presentation?.Outcome == RavenOutcome.Swallow && _stage.WaitingForSharedDrop;

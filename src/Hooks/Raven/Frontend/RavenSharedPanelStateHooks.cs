@@ -15,11 +15,8 @@ internal sealed partial class RavenSharedPanelHooks
         if (inventory is not null && GodotObject.IsInstanceValid(inventory))
             _stage.Hud.PlaceInfoBelowRelics(RavenPageLayoutHooks.RelicBottom(this, _stage.Hud,
                 inventory.RelicNodes.Where(GodotObject.IsInstanceValid).Select(holder => holder.Relic?.Icon)));
-        var seconds = state.PriorityDeadlineUtcMs is { } deadline
-            ? Math.Max(0, (deadline - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 999) / 1000) : -1;
-        if (_revision == state.Revision && seconds == _lastSecond) return;
+        if (_revision == state.Revision) return;
         _revision = state.Revision;
-        _lastSecond = seconds;
         var change = _view.Observe(state);
         if (change.NewRound)
         {
@@ -76,7 +73,6 @@ internal sealed partial class RavenSharedPanelHooks
         if (state.Offer?.Outcome == RavenOutcome.Bonus) message = "原遗物已返还投入者。";
         if (state.LastFight.Length > 0) message = state.LastFight;
         _stage.Hud.SetMessage(message);
-        _stage.Hud.SetCaption(Caption(state, first, winner, publicVote, seconds));
         if (CanInput()) RavenFocusHooks.FocusDefault(this, DefaultFocusedControl, preserveExisting: !HasFocus());
     }
 
@@ -113,30 +109,5 @@ internal sealed partial class RavenSharedPanelHooks
         if (request.Kind == RavenPickupKind.Original || RavenSharedNetworkHooks.State is not { } state) return;
         if (state.Phase == RavenSharedPhase.Public) Send("voteWant");
         else Send("claim", request.CandidateIndex);
-    }
-
-    private string Caption(RavenSharedState state, bool first, bool winner, bool publicVote, long seconds)
-    {
-        string NameOf(ulong? id) => id is { } p ? RavenSharedFightHooks.PlayerName(p) : "队友";
-        return state.Phase switch
-        {
-            RavenSharedPhase.Open when state.Skipped.Contains(_player.NetId) => "已跳过，等待队友。",
-            RavenSharedPhase.Open => "将自己遗物栏中发光的遗物拖到献祭处。",
-            RavenSharedPhase.Dragging when state.Owner == _player.NetId => "松手献祭，移出金环松手取消。",
-            RavenSharedPhase.Dragging => $"{NameOf(state.Owner)} 正在献祭。",
-            RavenSharedPhase.Idle when state.LastOutcome == RavenOutcome.Swallow => $"渡鸦带走了{state.LastStakeTitle}。",
-            RavenSharedPhase.Settling => "正在结算遗物……",
-            RavenSharedPhase.Priority when seconds >= 0 => $"为 {NameOf(state.Owner)} 保留优先领取权，还剩 {seconds} 秒。",
-            RavenSharedPhase.Priority when _stage.WaitingForSharedDrop => "渡鸦正在路上……",
-            RavenSharedPhase.Priority when first && state.Offer?.Outcome == RavenOutcome.Keep => "原件已返还。点击原件继续。",
-            RavenSharedPhase.Priority when first => "你可以优先领取一件产物，或将选择权交给队友。",
-            RavenSharedPhase.Priority => $"等待 {NameOf(state.Owner)} 优先领取。",
-            RavenSharedPhase.Public when publicVote => "选择想要或跳过。多人想要时由宝箱猜拳决定。",
-            RavenSharedPhase.Public => $"等待队友选择（{state.Want.Count + state.Passed.Count}/{state.Eligible.Count}）。",
-            RavenSharedPhase.WinnerChoice when winner => "你获得了领取权，请选一件遗物。",
-            RavenSharedPhase.WinnerChoice => $"等待 {NameOf(state.Winner)} 选择遗物。",
-            RavenSharedPhase.Faulted => "遗物同步失败，已暂停本场。请保留日志。",
-            _ => ""
-        };
     }
 }

@@ -57,19 +57,6 @@ internal sealed partial class RavenStageHooks
         _ => ("原件返还", Cream)
     };
 
-    // One primary action per state; the secondary (leaving) states its consequence.
-    internal static string PickupCaption(RavenRoundPlan plan)
-    {
-        string action = plan switch
-        {
-            { Outcome: RavenOutcome.Bonus, OriginalReturn: not null, Rewards.Count: 0 } => "取回原件",
-            { Outcome: RavenOutcome.Bonus, OriginalReturn: not null } => "取回原件，并任选一件奖励",
-            { Outcome: RavenOutcome.Bonus } => "任选一件奖励",
-            _ => "点击领取遗物"
-        };
-        return action + " · 离开将放弃未领取的遗物";
-    }
-
     internal static string ResultMessage(RavenRoundPlan plan) => plan.Notice
         ?? (plan.OriginalState == RavenOriginalState.Missing ? "原遗物已被其他效果移除。" : "");
 }

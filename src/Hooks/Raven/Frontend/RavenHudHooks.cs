@@ -12,7 +12,7 @@ internal sealed partial class RavenHudHooks : Control
     private const float RelicClearance = 12f;
     private readonly NCommonBanner? _banner;
     private readonly NBackButton? _back;
-    private readonly Label _info, _message, _caption, _pop, _toast;
+    private readonly Label _info, _message, _pop, _toast;
     private readonly PanelContainer _panel;
     private Tween? _popTween, _toastTween;
 
@@ -57,13 +57,10 @@ internal sealed partial class RavenHudHooks : Control
             AddChild(exit);
             ExitFallback = exit;
         }
-        _caption = Centered(Text("", 20, outline: 5), -50, bottom: true);
-        _caption.Hide();
         _toast = Centered(Text("", 24, bold: true), -100, bottom: true);
         _toast.Modulate = Colors.Transparent;
         _pop = Centered(Text("", 64, bold: true, outline: 14), 410);
         _pop.Modulate = Colors.Transparent;
-        AddChild(_caption);
         AddChild(_toast);
         AddChild(_pop);
     }
@@ -75,7 +72,6 @@ internal sealed partial class RavenHudHooks : Control
     internal Control? Banner => _banner;
     internal float BannerHeight => (_banner?.Size.Y ?? 0) * BannerScale;
     internal Control InfoPanel => _panel;
-    internal Label CaptionLabel => _caption;
     internal Label PopLabel => _pop;
 
     internal void PlaceInfoBelowRelics(float? relicBottom)
@@ -126,12 +122,6 @@ internal sealed partial class RavenHudHooks : Control
         float wrapWidth = Mathf.Clamp(bannerLeft - _panel.Position.X - margins - 12f, 140f, 420f);
         _message.CustomMinimumSize = new Vector2(wrapWidth, 0);
         _panel.ResetSize();
-    }
-
-    internal void SetCaption(string text)
-    {
-        _caption.Text = text;
-        _caption.Visible = !string.IsNullOrWhiteSpace(text);
     }
 
     internal void Pop(string text, Color color, bool animate = true)

@@ -51,11 +51,6 @@ internal static partial class RavenOverlayHooks
             duplicate.Free();
             var bonus = new RavenRoundPlan(RavenOutcome.Bonus, null, candidates, default, 0, 1, original);
             CheckView(RavenStageHooks.PopText(bonus).Item1 == "奖励三选一!!!", "Bonus uses the central result pop.");
-            const string warning = " · 离开将放弃未领取的遗物";
-            CheckView(RavenStageHooks.PickupCaption(bonus) == "取回原件，并任选一件奖励" + warning
-                && RavenStageHooks.PickupCaption(bonus with { OriginalReturn = null }) == "任选一件奖励" + warning
-                && RavenStageHooks.PickupCaption(bonus with { Rewards = [] }) == "取回原件" + warning,
-                "The pickup action and abandonment warning match the remaining bonus groups in either pickup order.");
             rewards.ShowRewards(candidates, RavenLayout.Perch, original, bonus: true, reducedMotion: true);
             var fading = Slots().Values.Select(holder => (Control)holder.GetParent()).ToArray();
             CheckView(fading.Length == 4 && fading.All(root => root.Modulate.A == 0)

@@ -14,9 +14,7 @@ internal static partial class RavenOverlayHooks
         try
         {
             hud.SetMessage("HUD message fixture");
-            hud.SetCaption("HUD caption fixture");
             var message = HudNodes(hud).OfType<Label>().Single(label => label.Text == "HUD message fixture");
-            var caption = HudNodes(hud).OfType<Label>().Single(label => label.Text == "HUD caption fixture");
             foreach (int lights in new[] { 0, 3, 6 })
             {
                 hud.SetInfo(lights, lights, false);
@@ -24,14 +22,13 @@ internal static partial class RavenOverlayHooks
                 var labels = nodes.OfType<Label>().Select(label => label.Text).ToList();
                 CheckHud(labels.Contains($"第 {lights + 1} 轮"), "HUD retains the current round.");
                 CheckHud(!labels.Any(text => text.Contains("烛火") || text.Contains("/6")), "HUD does not expose numeric candle counts.");
-                CheckHud(labels.Contains("HUD message fixture") && labels.Contains("HUD caption fixture"),
-                    "HUD retains the current message and input caption.");
+                CheckHud(labels.Contains("HUD message fixture"),
+                    "HUD retains the current message.");
                 CheckHud(!nodes.OfType<Control>().Any(control => HasPercentage(control.TooltipText))
                     && !labels.Any(HasPercentage), "HUD exposes no odds percentage in labels or tooltips.");
             }
             hud.SetMessage("");
-            hud.SetCaption("");
-            CheckHud(!message.Visible && !caption.Visible, "Empty reward descriptions collapse instead of leaving visible blank labels.");
+            CheckHud(!message.Visible, "An empty message is hidden.");
             foreach (var outcome in Enum.GetValues<RavenOutcome>())
             {
                 var plan = new RavenRoundPlan(outcome, null, [], RelicRarity.Common, 0, 1);

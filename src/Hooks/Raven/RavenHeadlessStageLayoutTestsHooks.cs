@@ -2,7 +2,6 @@ using Godot;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Characters;
-using MegaCrit.Sts2.Core.Models.Relics;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Unlocks;
 
@@ -19,8 +18,6 @@ internal static partial class RavenOverlayHooks
         var tree = (SceneTree)Engine.GetMainLoop();
         var player = Player.CreateForNewRun<Ironclad>(UnlockState.none, 32353UL);
         CreateRewardFixtureRun(player);
-        var pickup = new RavenRoundPlan(RavenOutcome.Bonus, null, [ModelDb.Relic<Strawberry>()], default, 0, 1,
-            ModelDb.Relic<JuzuBracelet>());
         var session = (RavenStageSession.IntroOpportunityId, RavenStageSession.TimelineActive);
         int checks = 0;
         void Check(bool condition, string message) { Require(condition, message); checks++; }
@@ -35,7 +32,6 @@ internal static partial class RavenOverlayHooks
                 page.AddChild(stage);
                 stage.OnShown();
                 stage.Hud.SetMessage("渡鸦带走了一件遗物，下一轮机会仍然保留。");
-                stage.Hud.SetCaption(RavenStageHooks.PickupCaption(pickup));
                 stage.Hud.Pop("升值成功", RavenStyleHooks.Gold);
                 // Native back/banner entrance animations take 0.35/0.4s; measure their settled, visible positions.
                 var shown = tree.CreateTimer(0.5);
@@ -63,7 +59,6 @@ internal static partial class RavenOverlayHooks
                     && titleFont.GetHeight(titleSize) <= title.Size.Y,
                     $"{at}: the enlarged title fits on one line without clipping.");
                 hud.Add(("banner", banner.GetGlobalRect()));
-                hud.Add(("caption", TextRect(stage.Hud.CaptionLabel)));
                 hud.Add(("pop", TextRect(stage.Hud.PopLabel)));
                 Logger.Log($"[Raven] Stage layout {at}: canvas {art}, flight {flight}, " + string.Join(", ", hud.Select(h => $"{h.Name} {h.Rect}")));
                 for (int i = 0; i < hud.Count; i++)

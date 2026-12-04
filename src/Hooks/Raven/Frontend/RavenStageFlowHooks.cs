@@ -42,7 +42,6 @@ internal sealed partial class RavenStageHooks
         SetCandles(state.Lights);
         Hud.SetInfo(state.Round, state.Lights, false);
         Hud.SetMessage(state.LastMessage);
-        Hud.SetCaption("");
     }
 
     internal void EnterPickup(RavenRoundPlan plan)
@@ -57,7 +56,6 @@ internal sealed partial class RavenStageHooks
         SetCandles(plan.LightsAfter);
         Hud.SetInfo(RavenServiceHooks.State.Round, plan.LightsAfter, false);
         Hud.SetMessage(plan.Notice ?? ResultMessage(plan));
-        Hud.SetCaption(PickupCaption(plan));
         if (IsInsideTree() && IsVisibleInTree() && _canInteract())
             RavenFocusHooks.FocusDefault(this, DefaultFocus);
     }
@@ -70,7 +68,6 @@ internal sealed partial class RavenStageHooks
         ExtinguishAll();
         Hud.SetInfo(0, 0, true);
         Hud.SetMessage(message);
-        Hud.SetCaption("Esc 离开");
     }
 
     internal void Stake(RelicModel relic, Vector2 viewportPoint, long revision)
@@ -109,7 +106,6 @@ internal sealed partial class RavenStageHooks
         _rewards.Interactive = false;
         ShowRoundStake(_timeline, relic.Icon, from, ReducedMotion ? 0 : RavenFrontendConfigHooks.Current.Timings.OfferFly);
         Hud.SetMessage(RavenServiceHooks.State.LastMessage);
-        Hud.SetCaption("渡鸦正在路上……");
     }
 
     internal void OnCue(RavenCue cue, RavenRoundPlan plan)
