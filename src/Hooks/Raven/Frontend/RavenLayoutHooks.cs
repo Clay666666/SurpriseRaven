@@ -23,8 +23,8 @@ internal static class RavenLayout
         new(0, viewport.Y * GroundStart, viewport.X, viewport.Y - viewport.Y * GroundStart);
 
     internal static readonly Vector2[] Slots = [new(620, 932), new(850, 932), new(1080, 932), new(1310, 932)];
-    // Everything the raven may cover while flying; it stays clear of the HUD corners and banner.
-    internal static readonly Rect2 FlightArea = new(600, 150, 740, 880);
+    // Bounds of the body-centre routes in design space, including motion around each anchor.
+    internal static readonly Rect2 FlightArea = new(150, 90, 1510, 940);
 
     // Indices 0-5 light in order (both sides, bottom to top); 6-9 are always lit.
     internal static readonly RavenCandleSpot[] Candles =
@@ -36,26 +36,31 @@ internal static class RavenLayout
         new("LanternL", new(800, 400), 0, 18, RavenCandleKind.Lantern), new("LanternR", new(1120, 400), 0, 18, RavenCandleKind.Lantern)
     ];
 
-    // Take off, swoop down the left of the lamp, snatch the offering at the ring (index 4, moving
-    // right), then climb to the upper right, fading at the same size as the grip.
-    internal const int AwayGrab = 4;
+    // Broad left bank, low pass over the ring, then fade up the right diagonal.
+    internal const int AwayGrab = 10;
     private const float GrabDepth = 1.1f;
     internal static readonly RavenRoutePoint[] AwayRoute =
     [
-        new(Perch), new(new(930, 194)), new(new(800, 360), 1.04f), new(new(776, 760), GrabDepth), new(new(838, 858), GrabDepth),
-        new(new(990, 830), GrabDepth, 0.88f), new(new(1130, 620), GrabDepth, 0.55f),
-        new(new(1225, 440), GrabDepth, 0.24f), new(new(1270, 310), GrabDepth, 0)
+        new(Perch), new(new(915, 176)), new(new(730, 128)), new(new(525, 111)),
+        new(new(371, 109)), new(new(247, 148)), new(new(189, 247), 1.01f),
+        new(new(199, 370), 1.03f), new(new(457, 655), 1.08f), new(new(717, 815), GrabDepth),
+        new(new(838, 858), GrabDepth),
+        new(new(941, 888), GrabDepth, 0.93f), new(new(1118, 860), GrabDepth, 0.74f),
+        new(new(1195, 806), GrabDepth, 0.63f), new(new(1307, 729), GrabDepth, 0.47f),
+        new(new(1444, 595), GrabDepth, 0.24f), new(new(1632, 421), GrabDepth, 0)
     ];
 
-    // Return out of the sky from the upper left, drop the reward over the ring (index 3, moving
-    // right), climb the right side and glide back onto the lamp facing left.
-    internal const int ReturnDrop = 3;
+    // Enter from the left, level off at the release and bank back over the right lamp.
+    internal const int ReturnDrop = 4;
     private const float DeliveryDepth = 1.08f;
     internal static readonly RavenRoutePoint[] ReturnRoute =
     [
-        new(new(660, 300), DeliveryDepth, 0), new(new(700, 430), DeliveryDepth, 0.32f),
-        new(new(760, 640), DeliveryDepth), new(new(850, 820), DeliveryDepth),
-        new(new(1040, 700), DeliveryDepth), new(new(1150, 500)), new(new(1070, 290)), new(Perch)
+        new(new(296, 329), DeliveryDepth, 0), new(new(333, 394), DeliveryDepth, 0.14f),
+        new(new(518, 580), DeliveryDepth, 0.80f), new(new(789, 804), DeliveryDepth),
+        new(new(850, 820), DeliveryDepth),
+        new(new(1045, 814), DeliveryDepth), new(new(1140, 783), 1.07f), new(new(1230, 710), 1.05f),
+        new(new(1344, 536), 1.02f), new(new(1410, 368)), new(new(1402, 247)),
+        new(new(1351, 197)), new(new(1156, 170)), new(new(996, 198)), new(Perch)
     ];
 
     // First arrival: a short glide in from the right, landing on the finial.
