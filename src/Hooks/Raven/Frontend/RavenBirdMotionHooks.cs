@@ -86,12 +86,12 @@ internal sealed partial class RavenBirdMotion
         bool airborne = Visible && _path is not null && Alpha > 0.05f; // Re-routed mid-flight (e.g. during the intro).
         if (ReducedMotion)
         {
-            // No travel: fade out on the lamp or fade in already perched.
+            // Keep the perched bird visible until the offering leaves the ring.
             _path = null;
             Visible = true;
             if (!_landing) { _alphaFrom = Alpha; _alphaTo = 0; }
             else { Perch(); Alpha = _alphaFrom = 0; _alphaTo = 1; }
-            _fade = 0;
+            _fade = _alphaTo == 0 ? -Math.Max(0, _contactAt) / 0.4 : 0;
             return;
         }
         _bodyStretch = 1;
@@ -99,7 +99,7 @@ internal sealed partial class RavenBirdMotion
         // Continue from the current pose: the path carries position, depth and opacity; the bob rides on top.
         if (fromPerch || airborne) points[0] = new RavenRoutePoint(Position - new Vector2(0, _bob), Depth, Alpha);
         float start = fromPerch ? 0 : airborne ? _speed : 220, end = _landing ? 0 : 260;
-        _path = new RavenFlightPath(points, duration, start, end, anchorIndex, anchorAt, anchorSlowdown: _landing ? 0.7f : 0.25f);
+        _path = new RavenFlightPath(points, duration, start, end, anchorIndex, anchorAt, anchorSlowdown: _landing ? 0.7f : 0.09f);
         _flightTime = 0;
         if (fromPerch) { _phase = 0; _hz = TakeoffHz; }
         else if (!airborne)
@@ -159,8 +159,11 @@ internal sealed partial class RavenBirdMotion
         _phase = (_phase + Mathf.Tau * _hz * dt) % Mathf.Tau;
         float stroke = RavenBirdWingRigHooks.FlightStroke((float)_phase);
         _pose.Flight = Lag(_pose.Flight, 1, dt, 0.05f);
-        _pose.Lift = Mathf.Clamp(_mid + _amp * Mathf.Cos(stroke), -1, 1);
-        _pose.WingDrive = _amp * Mathf.Sin(stroke);
+        // Glide through the high arc with level wings. Keep the beat phase so
+        // the next stroke grows naturally as the bird descends.
+        float clearance = Mathf.SmoothStep(105, 205, at.Y / depth);
+        _pose.Lift = Mathf.Lerp(-0.14f, Mathf.Clamp(_mid + _amp * Mathf.Cos(stroke), -1, 1), clearance);
+        _pose.WingDrive = clearance * _amp * Mathf.Sin(stroke);
         _pose.Fold = Mathf.Clamp(0.05f + 0.42f * _amp * (0.5f - 0.5f * Mathf.Sin(stroke)), 0, 1);
         _pose.Legs = Lag(_pose.Legs, flare, dt, 0.1f);
         _pose.Crouch = Lag(_pose.Crouch, 0, dt, 0.08f);
@@ -174,7 +177,7 @@ internal sealed partial class RavenBirdMotion
         _pose.Head = -0.45f * _pitch * level;
         _pose.Tail = 0.3f * flare - 0.15f * _pitch;
         // Downstroke lifts the body slightly; the bob fades out with the wingbeat amplitude.
-        _bob = -4f * _amp * Mathf.Sin(stroke) * depth * (1 - flare);
+        _bob = -4f * _pose.WingDrive * depth * (1 - flare);
         Position = at + new Vector2(0, _bob);
         Depth = depth;
         Alpha = alpha;
@@ -182,17 +185,10 @@ internal sealed partial class RavenBirdMotion
         // airborne frame then uses the same anchor as the next perched frame.
         if (_landing)
             Position += (RavenBirdArtHooks.Feet - Transform.BasisXform(RavenBirdArtHooks.Feet)) * flare;
-        UpdateContactPose(dt);
+        UpdateContactPose();
         if (tau < 1) return;
         if (_landing) { _path = null; _idle = 0; _pitch = 0; }
         else Visible = alpha > 0.01f;
-    }
-
-    // Nose up while climbing, down while diving; fades out at low speed and lifts for the landing flare.
-    private static float Pitch(Vector2 velocity, float flare)
-    {
-        float noseUp = Mathf.Atan2(-velocity.Y, Mathf.Max(Mathf.Abs(velocity.X), 1));
-        return Mathf.Clamp(noseUp * 0.5f, -0.5f, 0.42f) * Mathf.SmoothStep(0, 220, velocity.Length()) + 0.28f * flare;
     }
 
     private static float Lag(float value, float target, float dt, float tau) => value + (target - value) * (1 - Mathf.Exp(-dt / tau));

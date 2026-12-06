@@ -118,7 +118,11 @@ async function verify(html, browserPath) {
             const swallow = plan({scene:"swallow"},version).audio;
             assert.deepEqual(swallow.map(x=>x.event),["candle.out","result.swallow"]);
             assert(Math.abs(swallow[1].at-swallow[0].at-0.3)<1e-6);
-            assert.deepEqual(plan({scene:"upgrade",light:"same"},version).audio.map(x=>x.at),[4.55,4.55]);
+            const round = pack[version].timelines.return;
+            assert.equal(round.ReturnStart, round.Gone);
+            assert(round.Drop < round.Reveal && round.Reveal < round.Landed);
+            if (version === "baseline") assert.equal(round.Reveal, 4.55);
+            assert.deepEqual(plan({scene:"upgrade",light:"same"},version).audio.map(x=>x.at), [round.Reveal, round.Reveal]);
             assert.deepEqual(plan({scene:"bonus",light:"same"},version).audio.map(x=>x.event),["result.bonus"]);
             assert.equal(plan({scene:"keep",light:"same"},version).audio.length,0);
             assert.deepEqual(plan({fault:"lead",light:"same"},version).audio.map(x=>x.event),["result.swap"]);
@@ -139,7 +143,9 @@ async function verify(html, browserPath) {
         assert(Math.abs(upgradeRatio - 0.90)<1e-6);
         assert.equal(voiceGain("candidate"), voiceGain("baseline"));
         assert(Math.abs(a.audio[0].at-3.22)<1e-6);
-        assert(Math.abs(c.audio[0].at-2.40)<1e-6);
+        const light = pack.candidate.timelines.swapLight;
+        assert(light.Grab < light.Ignite && light.Ignite < light.Gone);
+        assert.equal(c.audio[0].at, light.Ignite);
         assert.equal(c.audio[0].at, plan({scene:"swallow"}).audio[0].at);
         assert(!plan({scene:"interrupt"}).audio.some(e=>e.event==="result.swap"));
         assert(!plan({scene:"interrupt"},"baseline").audio.some(e=>e.event==="result.swap"));

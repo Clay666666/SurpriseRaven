@@ -45,7 +45,7 @@ internal static partial class RavenOverlayHooks
                 Check(visible.Grow(1).Encloses(art), $"{at}: lamp canvas fits the visible page ({art}).");
                 var panel = stage.Hud.InfoPanel.GetGlobalRect();
                 var exit = stage.Hud.ExitControl.GetGlobalRect();
-                var flight = Bounds(canvas, RavenLayout.FlightArea);
+                var perched = Bounds(canvas, RavenStageFramingHooks.Perched);
                 List<(string Name, Rect2 Rect)> hud = [("round panel", panel), ("exit", exit)];
                 Check(stage.Hud.HasNativeBack && stage.Hud.Banner is { Modulate.A: >= 0.99f },
                     $"{at}: native back button and fully revealed native banner are present.");
@@ -60,7 +60,7 @@ internal static partial class RavenOverlayHooks
                     $"{at}: the enlarged title fits on one line without clipping.");
                 hud.Add(("banner", banner.GetGlobalRect()));
                 hud.Add(("pop", TextRect(stage.Hud.PopLabel)));
-                Logger.Log($"[Raven] Stage layout {at}: canvas {art}, flight {flight}, " + string.Join(", ", hud.Select(h => $"{h.Name} {h.Rect}")));
+                Logger.Log($"[Raven] Stage layout {at}: canvas {art}, perch {perched}, " + string.Join(", ", hud.Select(h => $"{h.Name} {h.Rect}")));
                 for (int i = 0; i < hud.Count; i++)
                 {
                     Check(visible.Grow(1).Encloses(hud[i].Rect), $"{at}: {hud[i].Name} {hud[i].Rect} fits the visible page {visible}.");
@@ -68,7 +68,7 @@ internal static partial class RavenOverlayHooks
                         Check(!hud[i].Rect.Intersects(hud[j].Rect), $"{at}: {hud[i].Name} {hud[i].Rect} overlaps {hud[j].Name} {hud[j].Rect}.");
                 }
                 foreach (var (name, rect) in hud.Where(h => h.Name is "round panel" or "exit" or "banner"))
-                    Check(!flight.Intersects(rect), $"{at}: raven flight area {flight} stays clear of the {name} {rect}.");
+                    Check(!perched.Intersects(rect), $"{at}: perched raven {perched} stays clear of the {name} {rect}.");
             }
             finally
             {

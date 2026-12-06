@@ -10,7 +10,7 @@ internal sealed record RavenFlightReport(string Segment, float Length, float Dur
 internal static class RavenMotionChecksHooks
 {
     // Pre-polish baseline: uniform Catmull-Rom routes and a constant 6 Hz sine wingbeat.
-    internal const float BeforeAwayLength = 2704, BeforeReturnLength = 2343, BeforeIntroLength = 2343, BeforeWingHz = 6;
+    internal const float BeforeIntroLength = 2343, BeforeWingHz = 6;
     internal const float MaxSpeed = 1400, MaxAccel = 9000;
     internal static readonly Vector2 StakeCenter = RavenBirdMotion.OfferingCenter;
 
@@ -86,7 +86,7 @@ internal static class RavenMotionChecksHooks
         track.Begin("interrupted intro");
         RavenBirdCuesHooks.Intro(bird);
         double dt = 1 / fps;
-        for (double t = 0; t < 2.4; t += dt)
+        for (double t = 0; t < 0.9 + timings.FlyAway; t += dt)
         {
             if (Math.Abs(t - 0.9) < dt / 2) RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, timings);
             var before = (bird.Position, bird.Rotation, bird.Scale.X, bird.Alpha, bird.WingPhase, bird.Visible);
@@ -119,7 +119,7 @@ internal static class RavenMotionChecksHooks
             float dt = (float)delta;
             if (!bird.Visible || !before.Visible) { _lastSpeed = -1; return; }
             float step = bird.Position.DistanceTo(before.At), speed = step / dt;
-            check(step <= MaxSpeed * dt + 2, $"{_name}: no position jump ({step:0.0} px in one frame).");
+            check(speed <= MaxSpeed, $"{_name}: speed {speed:0.0} px/s exceeds {MaxSpeed} at {bird.Position}.");
             check(Mathf.Abs(bird.Rotation - before.Rotation) <= 6f * dt + 0.002f, $"{_name}: pitch changes smoothly.");
             check(Mathf.Abs(bird.Scale.X - before.FacingX) <= 15f * dt + 0.01f, $"{_name}: facing turns without flipping.");
             check(Mathf.Abs(bird.Alpha - before.Alpha) <= 4.8f * dt + 0.002f, $"{_name}: opacity fades smoothly ({before.Alpha:0.000}->{bird.Alpha:0.000} at {bird.Position}).");

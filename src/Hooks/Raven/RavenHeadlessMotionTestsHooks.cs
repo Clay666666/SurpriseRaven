@@ -4,7 +4,7 @@ namespace SurpriseRaven.Hooks.Raven;
 
 public static partial class RavenHeadlessTestsHooks
 {
-    // Shorter, calmer, seamless raven flight at several frame rates, plus the reduced-motion mode.
+    // The two broad lamp arcs and the short initial arrival share the same motion limits.
     private static void TestRavenMotion()
     {
         var timings = RavenFrontendConfigHooks.Current.Timings;
@@ -28,10 +28,8 @@ public static partial class RavenHeadlessTestsHooks
         float back = new RavenFlightPath(RavenLayout.ReturnRoute, timings.ReturnFly, 0, 0, RavenLayout.ReturnDrop,
             (float)(timings.DropAt / timings.ReturnFly)).Length;
         float intro = new RavenFlightPath(RavenLayout.IntroRoute, RavenBirdCuesHooks.IntroSeconds, 0, 0).Length;
-        Check(away is >= 0.5f * RavenMotionChecksHooks.BeforeAwayLength and <= 0.7f * RavenMotionChecksHooks.BeforeAwayLength,
-            $"Away route is 30-50% shorter ({away:0} px).");
-        Check(back is >= 0.5f * RavenMotionChecksHooks.BeforeReturnLength and <= 0.7f * RavenMotionChecksHooks.BeforeReturnLength,
-            $"Return route is 30-50% shorter ({back:0} px).");
+        Check(away is >= 2700 and <= 2900, $"The pickup sweeps the full left bank ({away:0} px).");
+        Check(back is >= 2050 and <= 2250, $"The return crosses the ring and circles the right lamp ({back:0} px).");
         Check(intro <= 0.7f * RavenMotionChecksHooks.BeforeIntroLength, $"Intro flight is shorter ({intro:0} px).");
         var flight = round.Single(r => r.Segment == "round");
         Check(flight.WingHz is >= 0.60f * RavenMotionChecksHooks.BeforeWingHz and <= 0.75f * RavenMotionChecksHooks.BeforeWingHz,

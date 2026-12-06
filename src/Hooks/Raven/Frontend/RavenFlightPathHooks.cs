@@ -33,6 +33,21 @@ internal sealed class RavenFlightPath
             knots.Add((anchorAt, s, anchorSlowdown * 2 * before * after / Math.Max(before + after, 1e-3f)));
         }
         knots.Add((1, Length, endSpeed * Duration));
+        if (knots.Count == 3)
+        {
+            // On the longer arc, cruise between two speed ramps. Integrating
+            // the ramp velocities keeps the exact contact time and distance.
+            int k = knots[1].S > Length / 2 ? 0 : 1;
+            var a = knots[k];
+            var b = knots[k + 1];
+            float ramp = (b.T - a.T) * .16f;
+            float cruise = (b.S - a.S - (a.M + b.M) * ramp / 2) / (b.T - a.T - ramp);
+            if (cruise > Math.Max(a.M, b.M))
+            {
+                knots.Insert(k + 1, (a.T + ramp, a.S + (a.M + cruise) * ramp / 2, cruise));
+                knots.Insert(k + 2, (b.T - ramp, b.S - (b.M + cruise) * ramp / 2, cruise));
+            }
+        }
         _knots = [.. knots];
         // Clamp slopes so the warp stays monotone (Fritsch-Carlson): no reversing or stalling mid-route.
         for (int k = 0; k < _knots.Length - 1; k++)

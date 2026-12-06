@@ -11,6 +11,7 @@ internal sealed partial class RavenHudHooks : Control
     private const float InfoPanelTop = 36f;
     private const float RelicClearance = 12f;
     private readonly NCommonBanner? _banner;
+    private readonly Control _title;
     private readonly NBackButton? _back;
     private readonly Label _info, _message, _pop, _toast;
     private readonly PanelContainer _panel;
@@ -22,12 +23,11 @@ internal sealed partial class RavenHudHooks : Control
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _banner = Native<NCommonBanner>("res://scenes/ui/common_banner.tscn");
-        if (_banner is not null)
-        {
-            AddChild(RavenNativeLayoutHooks.Mount(_banner, new Vector2(0.5f, 0),
-                new Vector2(-_banner.CustomMinimumSize.X * BannerScale / 2, 0), BannerScale));
-        }
-        else AddChild(Centered(Text("渡鸦路灯", LampTitleSize(44), bold: true), 8));
+        _title = _banner is not null
+            ? RavenNativeLayoutHooks.Mount(_banner, new Vector2(0.5f, 0),
+                new Vector2(-_banner.CustomMinimumSize.X * BannerScale / 2, 0), BannerScale)
+            : Centered(Text("渡鸦路灯", LampTitleSize(44), bold: true), 8);
+        AddChild(_title);
         // Sized to its content: a short round plaque, widening only when a message needs it.
         var panel = _panel = new PanelContainer { Position = new Vector2(36, InfoPanelTop) };
         panel.AddThemeStyleboxOverride("panel", Panel());
@@ -73,6 +73,26 @@ internal sealed partial class RavenHudHooks : Control
     internal float BannerHeight => (_banner?.Size.Y ?? 0) * BannerScale;
     internal Control InfoPanel => _panel;
     internal Label PopLabel => _pop;
+
+    internal void UpdateFlightClearance(Control canvas, RavenBirdMotion bird, float dt)
+    {
+        bool active = bird.GazeLocked && bird.Visible && !bird.ReducedMotion;
+        if (!active && _title.Modulate.A == 1 && _panel.Modulate.A == 1) return;
+        var toCanvas = canvas.GetGlobalTransform().AffineInverse();
+        Fade(_title, Banner ?? _title);
+        Fade(_panel, _panel);
+
+        void Fade(Control layer, Control bounds)
+        {
+            float target = active
+                ? RavenStageFramingHooks.HeaderOpacity(toCanvas * bounds.GetGlobalRect(), bird.Position, bird.Alpha)
+                : 1f;
+            var color = layer.Modulate;
+            if (color.A == target) return;
+            color.A = Mathf.MoveToward(color.A, target, dt / (target < color.A ? 0.10f : 0.16f));
+            layer.Modulate = color;
+        }
+    }
 
     internal void PlaceInfoBelowRelics(float? relicBottom)
     {

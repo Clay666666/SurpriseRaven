@@ -25,6 +25,11 @@ internal static class BirdContactCases
             int fadingFrames = 0;
             bool stakeSettled = false;
             double dt = 1d / fps;
+            if (pointer is { } target && target.X > RavenLayout.Perch.X)
+            {
+                for (int i = 0; i < 3 * fps; i++) bird.Update(dt, target);
+                Check(bird.Facing < 0, "The opposite stance takes off into the same left bank");
+            }
             while (!timeline.Finished)
             {
                 if (!stakeSettled && timeline.Elapsed + dt + 1e-9 >= timings.OfferFly)
@@ -33,6 +38,7 @@ internal static class BirdContactCases
                     stakeSettled = true;
                 }
                 Vector2 previous = bird.Position;
+                Vector2 previousLook = bird.BeakDirection;
                 bool airborne = bird.Flying && bird.Visible;
                 bird.Update(dt, pointer);
                 if (carriedDepth is { } depth)
@@ -45,7 +51,12 @@ internal static class BirdContactCases
                 if (bird.Visible && bird.Flying)
                 {
                     CheckJoint(bird, timeline.Elapsed + dt, fps);
-                    if (airborne) maxFollowSpeed = Math.Max(maxFollowSpeed, previous.DistanceTo(bird.Position) * fps);
+                    if (airborne)
+                    {
+                        maxFollowSpeed = Math.Max(maxFollowSpeed, previous.DistanceTo(bird.Position) * fps);
+                        if (bird.Alpha > .1f && Math.Abs(previousLook.AngleTo(bird.BeakDirection)) > 18 * dt)
+                            throw new InvalidOperationException($"Flight gaze snaps at {timeline.Elapsed + dt:F3}s, {fps} fps");
+                    }
                 }
                 foreach (var cue in timeline.Advance(dt))
                 {
@@ -72,7 +83,7 @@ internal static class BirdContactCases
             }
 
             Check(grabError < 1, $"Offering meets the gripping bill ({fps} fps, pointer {pointer}, error {grabError:F3}px)");
-            Check(maxFollowSpeed < 1750, $"Pointer tracking follows the bank without jumping the body ({fps} fps, {maxFollowSpeed:F1}px/s)");
+            Check(maxFollowSpeed <= RavenMotionChecksHooks.MaxSpeed, $"Both wide arcs stay within the flight speed limit ({fps} fps, {maxFollowSpeed:F1}px/s)");
             Check(release.HasValue, "A returning raven released the reward");
             foreach (var homes in new[] { new[] { RavenLayout.Altar }, RavenLayout.Slots })
             for (int i = 0; i < homes.Length; i++)

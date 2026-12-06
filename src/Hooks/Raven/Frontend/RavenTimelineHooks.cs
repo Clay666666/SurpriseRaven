@@ -6,11 +6,11 @@ public sealed class RavenTimings
     public double IgniteStagger { get; set; } = 0.12;
     public double OfferFly { get; set; } = 0.45;
     public double Crouch { get; set; } = 0.25;
-    public double FlyAway { get; set; } = 2.4;
-    public double GrabFraction { get; set; } = 0.42;
+    public double FlyAway { get; set; } = 2.9;
+    public double GrabFraction { get; set; } = 0.56;
     public double Away { get; set; } = 0.8;
     public double ReturnFly { get; set; } = 2.2;
-    public double DropAt { get; set; } = 1.0;
+    public double DropAt { get; set; } = 0.9;
     public double SwapSoundLead { get; set; }
     public double DropFall { get; set; } = 0.45;
     public double SwallowExtinguishAt { get; set; } = 1.7;

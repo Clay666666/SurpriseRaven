@@ -116,12 +116,9 @@ internal sealed partial class RavenStageHooks : Control
         // The page is compressed vertically below the native top bar; counter it so the art stays round.
         var global = GetGlobalTransform().Scale;
         float squash = Mathf.Abs(global.X) > 1e-4f ? Mathf.Clamp(Mathf.Abs(global.Y / global.X), 0.05f, 20f) : 1f;
-        float scale = Mathf.Min(Size.X / Design.X, Size.Y * squash / Design.Y);
-        float flightOffset = Design.Y / 2 - RavenLayout.FlightArea.Position.Y;
-        float bannerScaleLimit = (Size.Y / 2 - Hud.BannerHeight - 4f) * squash / flightOffset;
-        if (bannerScaleLimit > 0) scale = Math.Min(scale, bannerScaleLimit);
-        _canvas.Scale = new Vector2(scale, scale / squash);
-        _canvas.Position = (Size - Design * _canvas.Scale) / 2;
+        var fit = RavenStageFramingHooks.Canvas(Size, squash, Hud.BannerHeight);
+        _canvas.Scale = fit.Scale;
+        _canvas.Position = fit.Origin;
         foreach (var candle in _candles)
         {
             candle.ReducedMotion = ReducedMotion;
@@ -129,6 +126,7 @@ internal sealed partial class RavenStageHooks : Control
         }
         _lamp.SetGroundLight(new(_candles[6].FlameStrength, _candles[7].FlameStrength));
         _bird.Update(_time, delta, !_bird.Motion.GazeLocked && IsVisibleInTree() && _canInteract());
+        Hud.UpdateFlightClearance(_canvas, _bird.Motion, (float)delta);
         _rewards.Update(_time);
         if (_timeline is not null && _plan is { } plan)
             foreach (var cue in _timeline.Advance(delta))

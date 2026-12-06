@@ -94,8 +94,10 @@ internal sealed partial class RavenBirdMotion
 
     private void UpdateFlightGaze(Vector2 velocity, float dt)
     {
-        if (velocity.LengthSquared() > 144)
-            _travelAngle = Mathf.LerpAngle(_travelAngle, velocity.Angle(), 1 - Mathf.Exp(-dt / 0.085f));
+        if (velocity.LengthSquared() <= 144) return;
+        float next = Mathf.LerpAngle(_travelAngle, velocity.Angle(), 1 - Mathf.Exp(-dt / 0.085f));
+        // Taking off from the opposite stance can start almost a half turn away.
+        _travelAngle = Mathf.MoveToward(_travelAngle, next, 16 * dt);
     }
 
     internal void LandAfterOffering()

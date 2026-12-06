@@ -9,7 +9,14 @@ internal sealed partial class RavenBirdMotion
     internal Vector2 BeakPosition => HeadWorld * RavenBirdMarchHeadHooks.BillTip(_pose);
     internal Vector2 CarryPosition => BeakPosition + new Vector2(0, 19 * Depth);
 
-    private void UpdateContactPose(float dt)
+    // Follow the flight tangent, levelling as the bird brakes for the lamp.
+    private static float Pitch(Vector2 velocity, float flare)
+    {
+        float noseUp = Mathf.Atan2(-velocity.Y, Mathf.Max(Mathf.Abs(velocity.X), 1));
+        return Mathf.Clamp(noseUp * 0.5f, -0.5f, 0.42f) * Mathf.SmoothStep(0, 220, velocity.Length()) + 0.28f * flare;
+    }
+
+    private void UpdateContactPose()
     {
         _pose.TurnFront = 1 - Mathf.Abs(Facing);
         _pose.FootLift = _pose.FarFootLift = 0;
@@ -19,6 +26,8 @@ internal sealed partial class RavenBirdMotion
 
         float relative = (float)(_flightTime - _contactAt);
         float reach = Mathf.SmoothStep(-0.45f, -0.06f, relative) * (1 - Mathf.SmoothStep(0.02f, 0.32f, relative));
+        // Dip the shoulders into the shallow pass so the neck and bill reach together.
+        Rotation -= .14f * Facing * reach;
         _pose.Head -= (_landing ? 0.36f : 0.50f) * reach;
         _pose.NeckOffset = new Vector2(-7, 3) * reach;
         if (_landing)

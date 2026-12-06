@@ -150,8 +150,11 @@ for (const [mode,count] of [["round",1],["bonus",4],["reduced",4]]) {
     assert.ok(clip.slice(firstLock,unlocked).every(f=>f.bird.gazeLocked));
     assert.ok(clip.slice(unlocked).every(f=>!f.bird.gazeLocked));
 }
-for (const mode of ["round","bonus","swallow"]) {
+for (const mode of ["round","roundRight","bonus","swallow"]) {
     const clip = beta[mode], gone = clip.findIndex(f=>f.cue==="Gone");
+    const grab = clip.findIndex(f=>f.cue==="Grab");
+    assert.ok(grab>0 && grab<clip.findIndex(f=>f.cue===(mode==="swallow"?"Extinguish":"Ignite")));
+    assert.ok(clip.slice(0,grab).some(f=>f.bird.matrix[4]<210), "Pickup sweeps the wide left bank");
     const departure = clip.slice(0,gone).filter(f=>f.items.some(i=>i.held));
     assert.ok(departure.length > beta.fps && departure[0].bird.alpha > .98 && departure.at(-1).bird.alpha < .05);
     const depth = f => Math.hypot(f.bird.headMatrix[0],f.bird.headMatrix[1]);
@@ -173,6 +176,13 @@ for (const mode of ["round","roundRight","bonus","reduced"]) {
     const arrival = clip.slice(start, drop);
     const depth = f => Math.hypot(f.bird.headMatrix[0], f.bird.headMatrix[1]);
     const deliveryDepth = depth(clip[drop]);
+    if (mode === "reduced") {
+        const grip = clip.findIndex(f=>f.cue==="Grab");
+        assert.ok(grip>0 && clip.slice(0,grip).every(f=>f.bird.alpha===1), "Keep the bird visible until the offering leaves");
+    } else {
+        assert.ok(arrival[0].bird.matrix[4]<310 && clip.slice(drop).some(f=>f.bird.matrix[4]>1390),
+            "The return rises from the left across the ring and banks back from the right");
+    }
     assert.equal(arrival[0].bird.alpha,0);
     assert.equal(arrival.at(-1).bird.alpha,1);
     assert.ok(arrival.filter(f=>f.bird.alpha>.05 && f.bird.alpha<.95).length > beta.fps/5);

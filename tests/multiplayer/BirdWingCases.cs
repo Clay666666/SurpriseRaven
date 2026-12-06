@@ -9,8 +9,9 @@ internal static class BirdWingCases
         foreach (bool flying in new[] { false, true })
         {
             var bird = new RavenBirdMotion(RavenLayout.Perch, 7919);
+            var timings = new RavenTimings();
             double dt = 1d / fps;
-            if (flying) RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, new RavenTimings());
+            if (flying) RavenBirdCuesHooks.Apply(bird, RavenCue.Takeoff, timings);
             else
             {
                 for (int i = 0; i < fps * 480 && (bird.IdleAction != RavenIdleAction.WingFlap || bird.Pose.WingSpread < 0.07f); i++)
@@ -18,7 +19,7 @@ internal static class BirdWingCases
                 Check(bird.IdleAction == RavenIdleAction.WingFlap, $"Seeded idle playback reaches a wing flap at {fps} fps");
             }
             var frames = new List<RavenBirdPose>();
-            for (int i = 0; i < fps * (flying ? 1.10 : 1.5); i++)
+            for (int i = 0; i < fps * (flying ? timings.FlyAway : 1.5); i++)
             {
                 bird.Update(dt);
                 var p = bird.Pose;

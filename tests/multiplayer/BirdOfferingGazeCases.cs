@@ -50,6 +50,8 @@ internal static class BirdOfferingGazeCases
         var timings = new RavenTimings();
         var round = new RavenTimeline(timings, swallow, gainsLight: hasRewards);
         double dt = 1d / fps;
+        double grip = round.TimeOf(RavenCue.Grab);
+        double departure = round.TimeOf(RavenCue.Gone) - grip;
         for (int tick = 0; tick < fps; tick++)
         {
             left.Update(dt, leftPointer);
@@ -92,7 +94,7 @@ internal static class BirdOfferingGazeCases
                 matched++;
                 if (t > .52 && t < .64 && !left.Flying)
                     Check(left.BeakDirection.Dot(Vector2.Left) > .94f && left.PupilOffset.X < 0, "Perched bill and pupil face forward");
-                if (!reduced && t > 2.42 && t < 2.58)
+                if (!reduced && t > grip + .50 * departure && t < grip + .80 * departure)
                 {
                     if (left.BeakDirection.Dot((left.Position - from).Normalized()) < .92f || left.PupilOffset.X >= 0)
                         throw new InvalidOperationException("The climbing bird must look along its travel, ahead of its shoulder");
