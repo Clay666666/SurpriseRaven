@@ -1,5 +1,8 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -25,15 +28,26 @@ internal static class RavenSharedOverlayHooks
             || RunManager.Instance.TreasureRoomRelicSynchronizer?.CurrentRelics is not null
             || run.TreasureRoom is { } treasure && TreasurePicking.GetValue(treasure) is true) return false;
         bool deferred = RavenSharedMapGateHooks.HasDeferredProceed;
-        if (!RavenOverlayHooks.CanCoverStack(stack, deferred)) return false;
-        if (NEventRoom.Instance is not null && !deferred && !RavenCrystalSphereHooks.IsSettled(stack.Peek()))
-        {
-            var localEvent = RunManager.Instance.EventSynchronizer?.Events.FirstOrDefault(
-                e => ReferenceEquals(e.Owner, RavenSharedNetworkHooks.LocalPlayer));
-            if (localEvent is null || !localEvent.IsFinished && (localEvent.CurrentOptions.Count == 0
-                || localEvent.CurrentOptions.Any(option => !option.IsProceed))) return false;
-        }
-        return true;
+        return RavenOverlayHooks.CanCoverStack(stack, deferred)
+            && (NEventRoom.Instance is null || CanCoverEvent(RunManager.Instance.EventSynchronizer,
+                RavenSharedNetworkHooks.LocalPlayer, deferred, stack.Peek()));
+    }
+
+    internal static bool CanCoverEvent(EventSynchronizer? events, Player? local, bool deferred, IOverlayScreen? top)
+    {
+        if (local is null) return false;
+        if (deferred || RavenCrystalSphereHooks.IsSettled(top)) return true;
+        if (events is null) return false;
+
+        EventModel? current;
+        try { current = events.GetEventForPlayer(local); }
+        // Both versions index a list that BeginEvent repopulates one player at a time.
+        catch (ArgumentOutOfRangeException error) when (error.ParamName == "index") { return false; }
+
+        if (current is null || !ReferenceEquals(current.Owner, local)) return false;
+        if (current.IsFinished) return true;
+        var options = current.CurrentOptions;
+        return options.Count > 0 && options.All(option => option.IsProceed);
     }
 
     internal static void Tick()
