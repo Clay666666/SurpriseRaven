@@ -6,7 +6,10 @@ The checker reads PE metadata with the SDK's `System.Reflection.Metadata`. It ne
 tools\dotnet\dotnet.exe build tools\api-compat\ApiCompat.csproj -c Release
 tools\dotnet\dotnet.exe tools\api-compat\bin\Release\net10.0\ApiCompat.dll `
   --mod '<verified payload>\SurpriseRaven.dll' `
-  --reference '<0.111.1 or 0.114.0 game data>\sts2.dll' `
+  --reference '<0.111.1 or 0.115.0 game data>\sts2.dll' `
+  --reference '<same game data>\GodotSharp.dll' `
+  --reference '<same game data>\0Harmony.dll' `
+  --scope sts2 --scope 'STS2-RitsuLib*' --scope GodotSharp --scope 0Harmony `
   --reference '<RitsuLib>\compat\<0.111.0 or 0.114.0>\STS2-RitsuLib.dll' `
   --reference '<RitsuLib>\compat\<0.111.0 or 0.114.0>\STS2-RitsuLib.Runtime.dll' `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Shared.dll' `
@@ -14,7 +17,9 @@ tools\dotnet\dotnet.exe tools\api-compat\bin\Release\net10.0\ApiCompat.dll `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Settings.dll'
 ```
 
-Run once per target against the **same Mod DLL**. Default scopes are `sts2` and `STS2-RitsuLib*`; repeated `--scope` arguments replace those defaults. JSON output records the checked DLL and dependency hashes, assembly versions, checked counts, and missing types/members. Exit codes: `0` compatible metadata, `1` missing type/member, `2` invalid input or unreadable metadata. Missing scoped dependencies fail instead of silently being skipped; duplicate assembly names from different paths and checks matching no references are rejected.
+Run once per target against the **same Mod DLL**. Use Workshop RitsuLib 0.6.23 with the `0.111.0` variant on stable 0.111.1 and the `0.114.0` variant on beta 0.115.0. Always take the game assemblies from the matching host.
+
+Default scopes are `sts2` and `STS2-RitsuLib*`. Repeated `--scope` arguments replace those defaults. JSON output records the checked DLL and dependency hashes, assembly versions, checked counts, and missing types or members. Exit code `0` means compatible metadata, `1` means a missing type or member, and `2` indicates invalid input or unreadable metadata. Missing scoped dependencies, duplicate assembly names from different paths and empty checks fail.
 
 Checks include return/parameter types, generic arity, calling convention, fields, inherited methods and assembly type forwarders. This is a static binary contract check, not runtime acceptance: Harmony targets, native resources, code behavior and reflection-only calls still require the separately authorized isolated headless checks. No game or dependency DLL belongs in Git or the tool output.
 

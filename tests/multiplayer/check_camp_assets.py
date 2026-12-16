@@ -22,10 +22,15 @@ def read_index(stream):
     return entries
 
 
+SUPPORTED_GAMES = ("0.111.1", "0.114.0", "0.115.0")
+
+
 def audit(pck, version):
+    if version not in SUPPORTED_GAMES:
+        raise ValueError(f"Unsupported game version: {version}")
     characters = ["ironclad", "silent", "regent", "necrobinder", "defect"]
     pets = ["byrdpip", "paels_legion", "osty"]
-    if version == "0.114.0":
+    if version in ("0.114.0", "0.115.0"):
         characters.append("fool")
         pets.extend(["byrdine_monster", "wuppy"])
     scenes = {f"scenes/rest_site/characters/{name}_rest_site.tscn": True for name in characters}
@@ -76,6 +81,6 @@ def audit(pck, version):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pck", type=Path)
-    parser.add_argument("version", choices=["0.111.1", "0.114.0"])
+    parser.add_argument("version", choices=SUPPORTED_GAMES)
     args = parser.parse_args()
     print(json.dumps(audit(args.pck, args.version), indent=2))

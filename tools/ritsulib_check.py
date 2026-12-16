@@ -1,4 +1,4 @@
-"""Offline RitsuLib 0.6.16 runtime and main-Mod payload validation.
+"""Offline RitsuLib runtime and main-Mod payload validation.
 
 This module only reads the selected runtime/game/payload. It never loads a DLL,
 extracts assets, starts a game process, or modifies the installed runtime.
@@ -10,17 +10,27 @@ import hashlib
 import json
 import re
 import stat
+import struct
 import sys
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-VERSION = "0.6.16"
-GAME_COMPAT_TARGETS = {
-    "0.111.0": "0.111.0", "0.111.1": "0.111.0",
-    "0.113.1": "0.113.0", "0.114.0": "0.114.0",
+VERSION = "0.6.23"
+LEGACY_VERSION = "0.6.16"
+# Game release -> loader variant and accepted full Workshop packages.
+GAME_TARGETS = {
+    "0.111.0": ("0.111.0", (LEGACY_VERSION,)),
+    "0.111.1": ("0.111.0", (VERSION, LEGACY_VERSION)),
+    "0.113.1": ("0.113.0", (LEGACY_VERSION,)),
+    "0.114.0": ("0.114.0", (LEGACY_VERSION,)),
+    "0.115.0": ("0.114.0", (VERSION,)),
 }
+# RPAK v1 has no per-entry checksum for uncompressed resources.
+RPAK_SHA256 = "6db714b328f6ce33d566ad43ffad96d2b92a9240c87d06f63c9c2c519dc02787"
+DOTNET_ARRAY_MAX_LENGTH = 0x7FFFFFC7
 MOD_ID = "SurpriseRaven"
 SHARED = {"STS2-RitsuLib.Shared", "STS2-RitsuLib.Ui", "STS2-RitsuLib.Settings"}
 VARIANT_MODULES = {"STS2-RitsuLib.Runtime", "STS2-RitsuLib"}
@@ -97,7 +107,56 @@ def check_assembly(runtime: Path, directory: str, record: dict[str, Any]) -> dic
     return {"path": relative, "sha256": actual}
 
 
+def check_rpak(path: Path) -> int:
+    """Validate the v1 index and codecs used by RitsuLib's ResourcePack.PackedFile."""
+    size = path.stat().st_size
+    with path.open("rb") as stream:
+        header = stream.read(32)
+        if len(header) != 32:
+            raise ValidationError("Truncated RPAK header")
+        magic, version, count, index_size, data_start = struct.unpack("<8sIIQQ", header)
+        if magic != b"RITSUPK\0" or version != 1:
+            raise ValidationError("Unsupported RPAK signature or version")
+        if (not 1 <= count <= 100_000 or not count * 32 <= index_size <= 16 * 1024**2
+                or not 32 + index_size <= data_start <= size or data_start % 4096):
+            raise ValidationError("Invalid RPAK index bounds")
+        index = stream.read(index_size)
+        seen: set[str] = set()
+        cursor = 0
+        for _ in range(count):
+            if cursor + 32 > len(index):
+                raise ValidationError("Truncated RPAK entry")
+            length, codec, start, stored, raw = struct.unpack_from("<IIQQQ", index, cursor)
+            cursor += 32
+            if (not 1 <= length <= 4096 or cursor + length > len(index)
+                    or start < data_start or start + stored > size or codec not in (0, 1)
+                    or max(stored, raw) > DOTNET_ARRAY_MAX_LENGTH or (codec == 0 and stored != raw)):
+                raise ValidationError("Invalid RPAK entry bounds or codec")
+            name = index[cursor:cursor + length].decode("utf-8")
+            cursor += length
+            if (not name.strip() or any(c in name for c in "\\:\x00")
+                    or any(part in ("", ".", "..") for part in name.split("/"))):
+                raise ValidationError(f"Unsafe RPAK path: {name!r}")
+            if name in seen:
+                raise ValidationError(f"Duplicate RPAK path: {name!r}")
+            seen.add(name)
+            if codec == 1:
+                stream.seek(start)
+                decoder = zlib.decompressobj()
+                try:
+                    decoded = decoder.decompress(stream.read(stored), raw + 1)
+                except zlib.error as error:
+                    raise ValidationError(f"Invalid RPAK zlib data: {name}") from error
+                if not decoder.eof or decoder.unused_data or len(decoded) != raw:
+                    raise ValidationError(f"Invalid RPAK compressed length: {name}")
+        if cursor != index_size:
+            raise ValidationError("Unexpected trailing RPAK index data")
+    return count
+
+
 def check_assets(path: Path) -> int:
+    if path.suffix == ".rpak":
+        return check_rpak(path)
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
         if not entries:
@@ -157,22 +216,24 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
     if report is None:
         report = {}
     report.update(status="checking", runtime_directory=str(runtime.absolute()),
-                  game_directory=str(game.absolute()), expected_version=VERSION,
+                  game_directory=str(game.absolute()), expected_version=None,
                   version=None, game_version=None, game_api=None, compat_target=None,
                   game_dll_sha256=None)
     game = safe_path(game)
     release = read_json(require_file(game, "release_info.json"))
     game_version = str(release.get("version", "")).removeprefix("v")
-    compat_target = GAME_COMPAT_TARGETS.get(game_version)
+    compat_target, versions = GAME_TARGETS.get(game_version, (None, ()))
     report.update(game_version=game_version, game_api=game_version,
                   game_release=release, compat_target=compat_target)
     report["game_dll_sha256"] = digest(require_file(game, "data_sts2_windows_x86_64/sts2.dll"))
     runtime = safe_path(runtime)
     metadata = read_json(require_file(runtime, "mod_manifest.json"))
-    report["version"] = metadata.get("version")
+    version = metadata.get("version")
+    report["version"] = version
     if compat_target is None:
         raise ValidationError(
-            f"This integration targets games {', '.join(GAME_COMPAT_TARGETS)}; found {game_version!r}")
+            f"This integration targets games {', '.join(GAME_TARGETS)}; found {game_version!r}")
+    report["expected_version"] = version if version in versions else versions[0]
     # The headless runner copies this entire package, including optional viewer
     # files; reject links anywhere in the source before approving that copy.
     for _ in regular_tree(runtime):
@@ -180,8 +241,8 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
     game_runtime = read_json(require_file(game, "data_sts2_windows_x86_64/sts2.runtimeconfig.json"))
     if game_runtime.get("runtimeOptions", {}).get("tfm") != "net9.0":
         raise ValidationError("The installed game must use net9.0")
-    if metadata.get("id") != "STS2-RitsuLib" or metadata.get("version") != VERSION:
-        raise ValidationError(f"Expected STS2-RitsuLib {VERSION}, found {metadata.get('id')!r} {metadata.get('version')!r}")
+    if metadata.get("id") != "STS2-RitsuLib" or version not in versions:
+        raise ValidationError(f"Expected STS2-RitsuLib {' or '.join(versions)}, found {metadata.get('id')!r} {version!r}")
     if metadata.get("has_dll") is not True:
         raise ValidationError("RitsuLib runtime manifest must declare has_dll=true")
     loader = require_file(runtime, "STS2-RitsuLib.dll")
@@ -212,11 +273,15 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
         marker = require_file(runtime, f"compat/{target}/compat-target.txt")
         if marker.read_text(encoding="utf-8-sig").strip() != target:
             raise ValidationError(f"RitsuLib compatibility target does not match its directory: {target}")
-    assets = require_file(runtime, "assets.zip")
+    assets = require_file(runtime, "assets.rpak" if version == VERSION else "assets.zip")
+    assets_hash = digest(assets)
+    if version == VERSION and assets_hash != RPAK_SHA256:
+        raise ValidationError("SHA256 mismatch: assets.rpak")
     report.update({
         "loader_sha256": digest(loader), "variant_manifest_sha256": digest(variants_manifest),
-        "checked_assemblies": checked, "assets_entries": check_assets(assets),
-        "assets_sha256": digest(assets),
+        "checked_assemblies": checked, "assets_file": assets.name,
+        "assets_entries": check_assets(assets),
+        "assets_sha256": assets_hash,
     })
     if payload is not None:
         report.update(check_payload(payload))

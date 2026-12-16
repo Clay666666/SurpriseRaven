@@ -3,11 +3,14 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
+import zlib
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "tools/ritsulib_check.py"
 spec = importlib.util.spec_from_file_location("ritsulib_check", MODULE_PATH)
@@ -18,6 +21,20 @@ spec.loader.exec_module(checker)
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def make_rpak(*names):
+    index = bytearray()
+    data = bytearray()
+    for i, name in enumerate(names):
+        codec = i % 2
+        raw = b"knownassetcontents"
+        stored = zlib.compress(raw) if codec else raw
+        index.extend(struct.pack("<IIQQQ", len(name), codec, 4096 + len(data), len(stored), len(raw)))
+        index.extend(name)
+        data.extend(stored)
+    header = struct.pack("<8sIIQQ", b"RITSUPK\0", 1, len(names), len(index), 4096)
+    return (header + index).ljust(4096, b"\0") + data
 
 
 class RuntimeValidationTests(unittest.TestCase):
@@ -108,11 +125,66 @@ class RuntimeValidationTests(unittest.TestCase):
             checker.validate(self.runtime, self.game)
 
     def test_game_version_mismatch(self):
-        for unsupported in ("v0.112.0", "v0.113.0", "v0.113.2", "v0.114.1", ""):
+        for unsupported in ("v0.112.0", "v0.113.0", "v0.113.2", "v0.114.1", "v0.115.1", ""):
             with self.subTest(version=unsupported):
                 write_json(self.game / "release_info.json", {"version": unsupported})
                 with self.assertRaisesRegex(checker.ValidationError, "targets games"):
                     checker.validate(self.runtime, self.game)
+
+    def test_115_requires_new_runtime_and_rpak_even_if_zip_is_present(self):
+        write_json(self.game / "release_info.json", {"version": "v0.115.0"})
+        with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib 0.6.23"):
+            checker.validate(self.runtime, self.game)
+        write_json(self.runtime / "mod_manifest.json",
+                   {"id": "STS2-RitsuLib", "version": "0.6.23", "has_dll": True})
+        with self.assertRaisesRegex(checker.ValidationError, "assets.rpak"):
+            checker.validate(self.runtime, self.game)
+
+    def test_current_runtime_checks_both_hosts_and_pins_raw_asset_content(self):
+        write_json(self.runtime / "mod_manifest.json",
+                   {"id": "STS2-RitsuLib", "version": "0.6.23", "has_dll": True})
+        path = self.runtime / "assets.rpak"
+        pack = make_rpak(b"images/raw.png", b"compressed")
+        path.write_bytes(pack)
+        with patch.object(checker, "RPAK_SHA256", hashlib.sha256(pack).hexdigest()):
+            for release, variant in [("0.111.1", "0.111.0"), ("0.115.0", "0.114.0")]:
+                write_json(self.game / "release_info.json", {"version": f"v{release}"})
+                result = checker.validate(self.runtime, self.game, self.payload)
+                self.assertEqual(result["game_api"], release)
+                self.assertEqual(result["compat_target"], variant)
+                self.assertEqual(result["version"], "0.6.23")
+                self.assertEqual(result["assets_entries"], 2)
+                self.assertEqual(result["assets_file"], "assets.rpak")
+            path.write_bytes(pack.replace(b"knownassetcontents", b"badlyassetcontents"))
+            with self.assertRaisesRegex(checker.ValidationError, "SHA256 mismatch: assets.rpak"):
+                checker.validate(self.runtime, self.game)
+
+    def test_rpak_rejects_traversal_and_duplicates(self):
+        path = self.runtime / "assets.rpak"
+        for name in [b"../outside", b"/absolute", b"a\\b", b"a//b", b"C:drive", b"a/./b", b"null\0"]:
+            with self.subTest(name=name):
+                path.write_bytes(make_rpak(name))
+                with self.assertRaisesRegex(checker.ValidationError, "Unsafe RPAK"):
+                    checker.check_rpak(path)
+        path.write_bytes(make_rpak(b"same", b"same"))
+        with self.assertRaisesRegex(checker.ValidationError, "Duplicate RPAK"):
+            checker.check_rpak(path)
+
+    def test_rpak_rejects_bad_bounds_codecs_and_compressed_data(self):
+        path = self.runtime / "assets.rpak"
+        pack = make_rpak(b"a", b"b")
+        # Mutate each header and raw entry field, the compressed length and its checksum.
+        for offset in (0, 8, 12, 16, 24, 32, 36, 40, 48, 56, 65 + 24, -1):
+            with self.subTest(offset=offset):
+                data = bytearray(pack)
+                data[offset] ^= 0xFF
+                path.write_bytes(data)
+                with self.assertRaises(checker.ValidationError):
+                    checker.check_rpak(path)
+        for data in (pack[:31], pack[:-1], make_rpak()):
+            path.write_bytes(data)
+            with self.assertRaises(checker.ValidationError):
+                checker.check_rpak(path)
 
     def test_tampered_module_rejected(self):
         (self.runtime / "shared/STS2-RitsuLib.Shared.dll").write_bytes(b"MZtampered")
@@ -126,12 +198,15 @@ class RuntimeValidationTests(unittest.TestCase):
             checker.validate(self.runtime, self.game)
 
     def test_beta_missing_variant_never_falls_back_to_113(self):
-        write_json(self.game / "release_info.json", {"version": "v0.114.0"})
         self.variant_manifest["variants"] = [branch for branch in self.variant_manifest["variants"]
                                              if branch["compatTarget"] != "0.114.0"]
         self.save_variants()
-        with self.assertRaisesRegex(checker.ValidationError, "four compatibility variants"):
-            checker.validate(self.runtime, self.game)
+        for release, version in [("0.114.0", "0.6.16"), ("0.115.0", "0.6.23")]:
+            write_json(self.game / "release_info.json", {"version": f"v{release}"})
+            write_json(self.runtime / "mod_manifest.json",
+                       {"id": "STS2-RitsuLib", "version": version, "has_dll": True})
+            with self.assertRaisesRegex(checker.ValidationError, "four compatibility variants"):
+                checker.validate(self.runtime, self.game)
 
     def test_113_missing_module_rejected(self):
         write_json(self.game / "release_info.json", {"version": "v0.113.1"})

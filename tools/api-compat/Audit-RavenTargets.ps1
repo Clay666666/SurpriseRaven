@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$GameDll,
     [Parameter(Mandatory)][string]$ModDll,
-    [Parameter(Mandatory)][string]$GameVersion,
+    [Parameter(Mandatory)][ValidateSet('0.111.1','0.114.0','0.115.0')][string]$GameVersion,
     [Parameter(Mandatory)][string]$RitsuRuntime,
     [Parameter(Mandatory)][string]$ReportPath,
     [string]$CecilPath
@@ -187,7 +187,13 @@ try {
         $_.Operand.Name -ceq $nativeProceed
     } | ForEach-Object ToString)
     Record 'navigation' 'Crystal sphere Proceed uses the native version-specific run route' ($proceedCalls.Count -eq 1) $proceedCalls
-    if ($GameVersion -eq '0.114.0') {
+    $rewardButton = (Lookup NRewardsScreen).Methods | Where-Object Name -CEQ 'TryEnableProceedButton'
+    $proceedGate = @($rewardButton.Body.Instructions | Where-Object {
+        $_.OpCode.Name -ceq 'call' -and $_.Operand.DeclaringType.FullName -ceq 'MegaCrit.Sts2.Core.Hooks.Hook' -and
+        $_.Operand.Name -ceq 'ShouldProceedToNextMapPoint'
+    } | ForEach-Object ToString)
+    Record 'navigation' 'Rewards button checks map permission synchronously' ($proceedGate.Count -eq 1) $proceedGate
+    if ($GameVersion -in '0.114.0','0.115.0') {
         CheckMember 'MegaCrit.Sts2.Core.Models.Relics.Byrdine' getter Hair 'System.String'
     }
     $resultType = Lookup RelicPickingResult

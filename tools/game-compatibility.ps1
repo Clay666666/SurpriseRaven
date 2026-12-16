@@ -10,7 +10,8 @@ function Read-SupportedGame([string]$Directory) {
         '0.111.1' { '0.111.0' }
         '0.113.1' { '0.113.0' }
         '0.114.0' { '0.114.0' }
-        default { throw "Unsupported game version '$version'; recognized releases are 0.111.0, 0.111.1, 0.113.1 and 0.114.0." }
+        '0.115.0' { '0.115.0' }
+        default { throw "Unsupported game version '$version'; recognized releases are 0.111.0, 0.111.1, 0.113.1, 0.114.0 and 0.115.0." }
     }
     $dataDirectory = Join-Path $directoryPath 'data_sts2_windows_x86_64'
     $runtimePath = Join-Path $dataDirectory 'sts2.runtimeconfig.json'

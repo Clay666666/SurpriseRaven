@@ -312,26 +312,64 @@ function Copy-Item {
             Assert-True ($actualArguments -contains "-p:STS2GameDataDir=$($dualBuild.baseline_reference_directory)") 'Main build must receive only baseline game references.'
         }
     }
-    foreach ($release in @('0.111.1', '0.114.0')) {
+    foreach ($release in @('0.111.1', '0.114.0', '0.115.0')) {
         Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = "v$release" }
         Set-Content -LiteralPath (Join-Path $dataRoot 'sts2.dll') -Value "$release game reference"
         $targetHash = (Get-FileHash -LiteralPath (Join-Path $dataRoot 'sts2.dll')).Hash
         Run-Build -Extra @('-BuildOnly') | Out-Null
         $report = Get-Content -LiteralPath (Join-Path $fixtureRoot 'artifacts\last-build.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-        $expectedApi = if ($release -eq '0.111.1') { '0.111.0' } else { '0.114.0' }
-        Assert-True ($report.game_version -eq $release -and $report.api_target -eq $expectedApi) 'Host release and runtime variant must stay distinct.'
+        $expectedApi = if ($release -eq '0.111.1') { '0.111.0' } else { $release }
+        Assert-True ($report.game_version -eq $release -and $report.api_target -eq $expectedApi) 'The game API must follow the host release independently of the RitsuLib variant.'
         Assert-True (@($report.payloads).Count -eq 1 -and $report.payloads[0].CompileApiTarget -eq '0.111.0') 'Current releases build one shared baseline Mod.'
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $report.baseline_reference_directory 'sts2.dll')).Hash -eq $baselineHash) 'Refreshing a host must preserve the compile baseline.'
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $fixtureRoot "references\$release\sts2.dll")).Hash -eq $targetHash) 'Cached references must come from the actual host.'
         $controlsLog = Run-Build -Extra @('-BuildOnly', '-IncludeControlMods') -ShouldSucceed $false
         Assert-True ((Get-Content -LiteralPath $controlsLog -Raw) -match 'Control Mods are only supported') 'Unverified control targets must fail explicitly.'
     }
-    Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = 'v0.114.1' }
-    $unknownLog = Run-Build -Extra @('-BuildOnly') -ShouldSucceed $false
-    Assert-True ((Get-Content -LiteralPath $unknownLog -Raw) -match 'Unsupported game version') 'Unknown releases must fail closed.'
+    foreach ($unknown in @('v0.114.1', 'v0.115.1')) {
+        Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = $unknown }
+        $unknownLog = Run-Build -Extra @('-BuildOnly') -ShouldSucceed $false
+        Assert-True ((Get-Content -LiteralPath $unknownLog -Raw) -match 'Unsupported game version') 'Unknown releases must fail closed.'
+    }
     foreach ($id in @('SurpriseRaven', 'STS2_MCP', 'STS2MenuControl')) {
         Assert-True ((Get-FileHash -LiteralPath (Join-Path $gameRoot "mods\$id\$id.dll")).Hash -eq $beforeRollback[$id]) "Compatibility validation must leave deployed $id intact."
     }
+
+    # Exercise the dual-report gate entirely inside the fixture using the 115 stub build.
+    Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = 'v0.115.0' }
+    $indexPath = Join-Path $testRoot 'fixture-index.json'
+    $buildReport = Join-Path $fixtureRoot "artifacts\staging\$($report.run_id)\build-result.json"
+    $verifiedArgs = @('-VerifiedBuildReport', $buildReport, '-VerificationIndex', $indexPath)
+    $pairs = @(
+        @{ Version = '0.111.1'; Directory = '20000101-000000-111' },
+        @{ Version = '0.115.0'; Directory = '20000101-000000-115' }
+    )
+    Write-TestJson $indexPath $pairs
+    $files = $report.payloads[0].Files
+    $assemblyVersion = [version](($manifest.version -split '[-+]', 2)[0])
+    if ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [version]"$assemblyVersion.0" }
+    foreach ($pair in $pairs) {
+        $path = Join-Path $fixtureRoot "artifacts\verification\$($pair.Directory)"
+        New-Item -ItemType Directory -Path (Join-Path $path 'headless'), (Join-Path $path 'mods') -Force | Out-Null
+        Copy-Item -LiteralPath $report.payloads[0].Directory -Destination (Join-Path $path 'mods\SurpriseRaven') -Recurse
+        Write-TestJson (Join-Path $path 'environment-report.json') @{ status = 'passed' }
+        $evidencePath = Join-Path $path 'headless\headless-report.json'
+        $evidence = @{
+            status = 'passed'; exit_code = 0; mirror_directory = $path
+            probe = @{ display_server = 'headless'; ritsulib_version = '0.6.23.0'; mod_version = $assemblyVersion.ToString()
+                release_version = $manifest.version; source_commit = $report.source_commit }
+            ritsulib = @{ status = 'passed'; version = '0.6.23'; game_version = $pair.Version; compat_target = '0.111.0'
+                game_dll_sha256 = $targetHash; main_dll_sha256 = $files.'SurpriseRaven.dll'; main_pck_sha256 = $files.'SurpriseRaven.pck' }
+        }
+        Write-TestJson $evidencePath $evidence
+    }
+    $invalidEvidence = Run-Build -Extra $verifiedArgs -ShouldSucceed $false
+    Assert-True ((Get-Content -LiteralPath $invalidEvidence -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') '115 must reject a 111 RitsuLib variant.'
+    $evidence.ritsulib.compat_target = '0.114.0'
+    Write-TestJson $evidencePath $evidence
+    Run-Build -Extra $verifiedArgs | Out-Null
+    Assert-True ((Get-FileHash -LiteralPath (Join-Path $installedMain 'SurpriseRaven.dll')).Hash -eq $files.'SurpriseRaven.dll') 'Matching 111/115 evidence must reuse the exact staged DLL.'
+
     Write-TestJson (Join-Path $gameRoot 'release_info.json') @{ version = 'v0.113.1' }
     & git -C $fixtureRoot -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty --quiet -m next
     Assert-True ($LASTEXITCODE -eq 0) 'Could not commit the successor fixture.'
