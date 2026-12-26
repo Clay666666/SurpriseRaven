@@ -233,9 +233,16 @@ try {
     }
     $after = @((Lookup RelicModel).Methods | Where-Object { $_.Name -ceq 'AfterObtained' -and $_.Parameters.Count -eq 0 -and $_.IsPublic -and !$_.IsStatic })
     Record 'reflection' 'RelicModel.AfterObtained()' ($after.Count -eq 1 -and $after[0].ReturnType.FullName -ceq 'System.Threading.Tasks.Task') @($after | ForEach-Object FullName)
+    $runtimeRefs = @($mod.MainModule.AssemblyReferences | Where-Object Name -CEQ 'STS2-RitsuLib.Runtime')
+    Record 'ritsulib' 'Compile and Workshop runtime versions match' ($runtimeRefs.Count -eq 1 -and $runtimeRefs[0].Version -eq $ritsu.Name.Version) @{
+        compiled = @($runtimeRefs | ForEach-Object FullName)
+        workshop = $ritsu.Name.FullName
+    }
     $registry = 'STS2RitsuLib.RunData.RunSavedDataRegistry'
     $serial = 'MegaCrit.Sts2.Core.Saves.SerializableRun'
     $ritsuContracts = @(
+        @($registry, 'BuildPayload', 'MegaCrit.Sts2.Core.Runs.RunState', 'System.String'),
+        @($registry, 'ImportPayloadIntoRun', 'MegaCrit.Sts2.Core.Runs.RunState,System.String', 'System.Void'),
         @($registry, 'InjectIntoUtf8Json', "System.Byte[],$serial", 'System.Byte[]'),
         @($registry, 'AttachDocumentFromJson', "$serial,System.String", 'System.Void'),
         @('STS2RitsuLib.Interop.ModTypeDiscoveryHub', 'RegisterModAssembly', 'System.String,System.Reflection.Assembly', 'System.Void'),

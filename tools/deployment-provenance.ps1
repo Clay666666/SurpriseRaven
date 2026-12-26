@@ -111,7 +111,7 @@ function Assert-VerifiedBuild($Build, [string]$Index, $Game, [string]$ModId, [st
         if ($environment.status -ne 'passed' -or $headless.status -ne 'passed' -or $headless.exit_code -ne 0 -or
             $headless.probe.display_server -ne 'headless' -or $headless.ritsulib.game_version -ne $release -or
             $headless.ritsulib.status -ne 'passed' -or $headless.ritsulib.compat_target -ne $releaseTargets[$release] -or
-            $headless.ritsulib.version -ne '0.6.23' -or $headless.probe.ritsulib_version -ne '0.6.23.0' -or
+            $headless.ritsulib.version -ne '0.6.27' -or $headless.probe.ritsulib_version -ne '0.6.27.0' -or
             ($release -eq $Game.Version -and $headless.ritsulib.game_dll_sha256 -ne $Game.ReferenceHashes['sts2.dll']) -or
             $headless.probe.mod_version -ne $assemblyVersion.ToString() -or
             ($Version -match '[-+]' -and (!$headless.probe.PSObject.Properties['release_version'] -or $headless.probe.release_version -cne $Version)) -or

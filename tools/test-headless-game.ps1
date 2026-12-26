@@ -103,7 +103,7 @@ function Assert-HeadlessResult([string]$LogText, [int]$ExitCode, [string]$Mirror
         if ($LogText -notmatch $pattern) { throw "Missing headless runtime confirmation: $pattern" }
     }
     $probe = Get-Content -LiteralPath (Join-Path $Mirror 'headless-probe.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if (-not $RuntimeEvidence -or $RuntimeEvidence.status -ne 'passed' -or $RuntimeEvidence.version -ne '0.6.23') { throw 'Missing successful RitsuLib runtime preflight evidence.' }
+    if (-not $RuntimeEvidence -or $RuntimeEvidence.status -ne 'passed' -or $RuntimeEvidence.version -ne '0.6.27') { throw 'Missing successful RitsuLib runtime preflight evidence.' }
     if ($probe.status -ne 'passed' -or $probe.mod_id -ne 'SurpriseRaven' -or $probe.display_server -ne 'headless' -or $probe.ritsulib_version -ne ($RuntimeEvidence.version + '.0')) { throw 'Headless probe returned unexpected runtime identity or display driver.' }
     $baseline = $RuntimeEvidence.compat_target
     if ($RuntimeEvidence.game_version -ne $baseline) { $baseline += '+' }

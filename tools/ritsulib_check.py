@@ -18,8 +18,10 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-VERSION = "0.6.23"
+VERSION = "0.6.27"
 LEGACY_VERSION = "0.6.16"
+# Archived builds that shared the 111.1 host before the switch to RPAK.
+ZIP_BUILDS = {"0.4.8", "0.4.9", "0.4.9-beta1", "0.4.9-beta2"}
 # Game release -> loader variant and accepted full Workshop packages.
 GAME_TARGETS = {
     "0.111.0": ("0.111.0", (LEGACY_VERSION,)),
@@ -28,8 +30,13 @@ GAME_TARGETS = {
     "0.114.0": ("0.114.0", (LEGACY_VERSION,)),
     "0.115.0": ("0.114.0", (VERSION,)),
 }
-# RPAK v1 has no per-entry checksum for uncompressed resources.
-RPAK_SHA256 = "6db714b328f6ce33d566ad43ffad96d2b92a9240c87d06f63c9c2c519dc02787"
+# Pin the Workshop loader and module list as well as the RPAK. Otherwise a
+# partial update could pass with the previous manifest and all its old DLLs.
+WORKSHOP_SHA256 = {
+    "STS2-RitsuLib.dll": "e11b293990b1d2dc0b5a97aee042290fe85f3c8b000ad3fa6baa945e1c06a271",
+    "ritsulib-variants.manifest": "385f75cd3548eb2193445a7adf3ce095ad16fd1286ed4eb355ace28fb1aa6f62",
+    "assets.rpak": "8bb52b7bb4f9fcde97a151d38315c29e6bdb4bd147a9c6da854ad85d4c5a83ab",
+}
 DOTNET_ARRAY_MAX_LENGTH = 0x7FFFFFC7
 MOD_ID = "SurpriseRaven"
 SHARED = {"STS2-RitsuLib.Shared", "STS2-RitsuLib.Ui", "STS2-RitsuLib.Settings"}
@@ -204,7 +211,7 @@ def check_payload(directory: Path, mod_id: str = MOD_ID) -> dict[str, Any]:
     for path in regular_tree(payload):
         if path != payload and path not in expected_files:
             raise ValidationError(f"Unexpected entry must not be bundled in the main Mod: {path.name}")
-    return {"payload_directory": str(payload), "mod_id": mod_id,
+    return {"payload_directory": str(payload), "mod_id": mod_id, "mod_version": manifest.get("version"),
             "main_dll_sha256": digest(dll), "main_pck_sha256": digest(pck),
             "main_manifest_sha256": digest(manifest_path)}
 
@@ -233,6 +240,14 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
     if compat_target is None:
         raise ValidationError(
             f"This integration targets games {', '.join(GAME_TARGETS)}; found {game_version!r}")
+    if payload is not None:
+        report.update(check_payload(payload))
+        required = LEGACY_VERSION if report["mod_version"] in ZIP_BUILDS else VERSION
+        if required not in versions:
+            report["expected_version"] = required
+            raise ValidationError(f"Mod {report['mod_version']} requires RitsuLib {required}, "
+                                  f"which is not verified for game {game_version}")
+        versions = (required,)
     report["expected_version"] = version if version in versions else versions[0]
     # The headless runner copies this entire package, including optional viewer
     # files; reject links anywhere in the source before approving that copy.
@@ -274,17 +289,17 @@ def validate(runtime: Path, game: Path, payload: Path | None = None, *,
         if marker.read_text(encoding="utf-8-sig").strip() != target:
             raise ValidationError(f"RitsuLib compatibility target does not match its directory: {target}")
     assets = require_file(runtime, "assets.rpak" if version == VERSION else "assets.zip")
-    assets_hash = digest(assets)
-    if version == VERSION and assets_hash != RPAK_SHA256:
-        raise ValidationError("SHA256 mismatch: assets.rpak")
+    hashes = {path.name: digest(path) for path in (loader, variants_manifest, assets)}
     report.update({
-        "loader_sha256": digest(loader), "variant_manifest_sha256": digest(variants_manifest),
+        "loader_sha256": hashes[loader.name], "variant_manifest_sha256": hashes[variants_manifest.name],
         "checked_assemblies": checked, "assets_file": assets.name,
-        "assets_entries": check_assets(assets),
-        "assets_sha256": assets_hash,
+        "assets_sha256": hashes[assets.name],
     })
-    if payload is not None:
-        report.update(check_payload(payload))
+    if version == VERSION:
+        for name, expected in WORKSHOP_SHA256.items():
+            if hashes[name] != expected:
+                raise ValidationError(f"SHA256 mismatch: {name}")
+    report["assets_entries"] = check_assets(assets)
     report["status"] = "passed"
     return report
 
