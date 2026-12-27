@@ -16,6 +16,7 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "tools/ritsulib_check.py"
 spec = importlib.util.spec_from_file_location("ritsulib_check", MODULE_PATH)
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
+CURRENT_MOD_VERSION = checker.read_json(MODULE_PATH.parents[1] / "src/SurpriseRaven.json")["version"]
 
 
 def write_json(path, value):
@@ -138,7 +139,7 @@ class RuntimeValidationTests(unittest.TestCase):
         self.assertEqual(package["requested"], f"[{checker.VERSION}, {checker.VERSION}]")
 
     def test_archive_runtime_cannot_validate_new_stable_payload(self):
-        self.manifest["version"] = "0.4.9-beta4"
+        self.manifest["version"] = CURRENT_MOD_VERSION
         self.save_payload()
         completed, report = self.run_cli("--payload", str(self.payload))
         self.assertEqual(completed.returncode, 1)
@@ -146,8 +147,8 @@ class RuntimeValidationTests(unittest.TestCase):
         self.assertEqual(report["expected_version"], "0.6.27")
         self.assertIn("Expected STS2-RitsuLib 0.6.27", report["error"])
 
-    def test_beta4_cannot_use_legacy_game_targets(self):
-        self.manifest["version"] = "0.4.9-beta4"
+    def test_current_build_cannot_use_legacy_game_targets(self):
+        self.manifest["version"] = CURRENT_MOD_VERSION
         self.save_payload()
         for release in ("0.111.0", "0.113.1", "0.114.0"):
             with self.subTest(release=release):
@@ -174,7 +175,7 @@ class RuntimeValidationTests(unittest.TestCase):
             checker.validate(self.runtime, self.game)
 
     def test_current_runtime_checks_both_hosts_and_pins_raw_asset_content(self):
-        self.manifest["version"] = "0.4.9-beta4"
+        self.manifest["version"] = CURRENT_MOD_VERSION
         self.save_payload()
         write_json(self.runtime / "mod_manifest.json",
                    {"id": "STS2-RitsuLib", "version": "0.6.27", "has_dll": True})

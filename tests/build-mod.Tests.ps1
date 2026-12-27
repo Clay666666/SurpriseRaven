@@ -370,7 +370,7 @@ function Copy-Item {
     $evidence.probe.ritsulib_version = '0.6.23.0'
     Write-TestJson $evidencePath $evidence
     $oldRuntime = Run-Build -Extra $verifiedArgs -ShouldSucceed $false
-    Assert-True ((Get-Content -LiteralPath $oldRuntime -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') 'Matching beta3 runtime and probe versions must not qualify beta4.'
+    Assert-True ((Get-Content -LiteralPath $oldRuntime -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') 'Matching beta3 runtime and probe versions must not qualify the current build.'
     $evidence.ritsulib.version = '0.6.27'
     $evidence.probe.ritsulib_version = '0.6.27.0'
     Write-TestJson $evidencePath $evidence
