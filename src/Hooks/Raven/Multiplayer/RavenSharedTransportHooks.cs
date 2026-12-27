@@ -133,7 +133,6 @@ internal sealed partial class RavenSharedSession
         }
         Persist();
         foreach (var id in _peers.Keys.ToArray()) SnapshotTo(id);
-        RavenSharedNetworkHooks.Notify();
     }
 
     private void SnapshotTo(ulong id)
@@ -156,6 +155,5 @@ internal sealed partial class RavenSharedSession
         Save.CompletedFingerprints = snap.CompletedFingerprints;
         _pickupFence.Confirm(snap.ConfirmedPickup);
         Persist();
-        RavenSharedNetworkHooks.Notify();
     }
 }

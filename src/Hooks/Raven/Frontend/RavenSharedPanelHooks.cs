@@ -20,6 +20,7 @@ internal sealed partial class RavenSharedPanelHooks : Control, IOverlayScreen
     private readonly Control _page = new() { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
     private readonly RavenStageHooks _stage;
     private readonly RavenSharedDragLeaseHooks _lease;
+    internal const int ActionWidth = 270, ActionRight = 40, ActionBottom = 52;
     private readonly VBoxContainer _actions = new();
     private readonly Button _skip, _release, _want, _pass;
     private RavenNativeDragHooks? _drag;
@@ -54,9 +55,9 @@ internal sealed partial class RavenSharedPanelHooks : Control, IOverlayScreen
         _actions.AnchorLeft = _actions.AnchorRight = 1;
         _actions.AnchorTop = _actions.AnchorBottom = 1;
         _actions.GrowVertical = GrowDirection.Begin;
-        _actions.OffsetLeft = -310;
-        _actions.OffsetRight = -40;
-        _actions.OffsetTop = _actions.OffsetBottom = -52;
+        _actions.OffsetLeft = -ActionRight - ActionWidth;
+        _actions.OffsetRight = -ActionRight;
+        _actions.OffsetTop = _actions.OffsetBottom = -ActionBottom;
         _actions.MouseFilter = MouseFilterEnum.Ignore;
         _page.AddChild(_actions);
         _skip = ActionButton("跳过本场", "skip");

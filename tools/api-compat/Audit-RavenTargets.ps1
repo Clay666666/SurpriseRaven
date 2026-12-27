@@ -193,9 +193,6 @@ try {
         $_.Operand.Name -ceq 'ShouldProceedToNextMapPoint'
     } | ForEach-Object ToString)
     Record 'navigation' 'Rewards button checks map permission synchronously' ($proceedGate.Count -eq 1) $proceedGate
-    if ($GameVersion -in '0.114.0','0.115.0') {
-        CheckMember 'MegaCrit.Sts2.Core.Models.Relics.Byrdine' getter Hair 'System.String'
-    }
     $resultType = Lookup RelicPickingResult
     $playersArg = 'System.Collections.Generic.List`1<MegaCrit.Sts2.Core.Entities.Players.Player>'
     $moveArg = 'System.Func`1<MegaCrit.Sts2.Core.Entities.TreasureRelicPicking.RelicPickingFightMove>'

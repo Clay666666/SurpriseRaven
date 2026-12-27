@@ -10,7 +10,6 @@ internal sealed partial class RavenSharedPanelHooks
     {
         if (_closed || !_stage.Hud.IsInsideTree() || RavenSharedNetworkHooks.State is not { } state) return;
         RavenPageLayoutHooks.Apply(_page, Size, RavenPageLayoutHooks.NativeTop(this));
-        PlaceCampActions();
         var inventory = NRun.Instance?.GlobalUi.RelicInventory;
         if (inventory is not null && GodotObject.IsInstanceValid(inventory))
             _stage.Hud.PlaceInfoBelowRelics(RavenPageLayoutHooks.RelicBottom(this, _stage.Hud,
@@ -66,7 +65,6 @@ internal sealed partial class RavenSharedPanelHooks
         _skip.Visible = state.Phase == RavenSharedPhase.Open && !state.Skipped.Contains(me);
         _release.Visible = first && state.Offer?.Outcome != RavenOutcome.Keep && visibleOffer;
         _want.Visible = _pass.Visible = publicVote && visibleOffer;
-        PlaceCampActions();
         foreach (var button in _actions.GetChildren().OfType<Button>()) button.Disabled = _awaiting is not null;
 
         string message = state.Offer?.Notice ?? "";
@@ -74,18 +72,6 @@ internal sealed partial class RavenSharedPanelHooks
         if (state.LastFight.Length > 0) message = state.LastFight;
         _stage.Hud.SetMessage(message);
         if (CanInput()) RavenFocusHooks.FocusDefault(this, DefaultFocusedControl, preserveExisting: !HasFocus());
-    }
-
-    private void PlaceCampActions()
-    {
-        float height = _actions.GetCombinedMinimumSize().Y;
-        if (height <= 0 || !_stage.Canvas.IsInsideTree()) return;
-        var normal = new Rect2(_page.Size.X - 310, _page.Size.Y - RavenCampLayoutHooks.ActionBottomMargin - height, 270, height);
-        var canvasToPage = _page.GetGlobalTransformWithCanvas().AffineInverse() * _stage.Canvas.GetGlobalTransformWithCanvas();
-        var adjusted = RavenCampLayoutHooks.ActionBounds(normal, canvasToPage, Math.Min(4, _player.RunState.Players.Count));
-        float top = adjusted.Position.Y - _page.Size.Y, bottom = adjusted.End.Y - _page.Size.Y;
-        if (!Mathf.IsEqualApprox(_actions.OffsetTop, top)) _actions.OffsetTop = top;
-        if (!Mathf.IsEqualApprox(_actions.OffsetBottom, bottom)) _actions.OffsetBottom = bottom;
     }
 
     private RavenRoundPlan BuildPlan(RavenSharedState state, RavenPendingRound offer)

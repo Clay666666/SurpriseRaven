@@ -16,7 +16,6 @@ internal static class RavenSharedNetworkHooks
     internal static Player? LocalPlayer => _session?.Local;
     internal static RavenSharedState? State => _session is { Synchronized: true } session ? session.Save.State : null;
     internal static bool BlocksMap => IsMultiplayer && _session?.BlocksMap == true;
-    internal static event Action? Changed;
     internal static event Action<string, bool>? Answered;
 
     internal static void Initialize()
@@ -56,7 +55,6 @@ internal static class RavenSharedNetworkHooks
         ["voteWant"] = RavenSharedActionKind.Want, ["votePass"] = RavenSharedActionKind.Pass
     };
 
-    internal static void Notify() => Changed?.Invoke();
     internal static void Reply(string action, bool accepted) => Answered?.Invoke(action, accepted);
 
     private static RavenSharedSession? Bind()

@@ -40,13 +40,11 @@ internal static class Program
         CrystalSphereCases.Run();
         SharedEventCases.Run();
         NetworkCases.Run();
-        CampLayoutCases.Run();
-        PetVisualCases.Run();
-        CampCharacterCases.Run();
         BirdVisualCases.Run();
         BirdContactCases.Run();
         BirdOfferingGazeCases.Run();
         PropVisualCases.Run();
+        SharedLayoutCases.Run();
         SharedPresentationCases.Run();
         SinglePresentationCases.Run();
         Console.WriteLine($"Passed {_checks} offline checks with {typeof(Player).Assembly.Location}");

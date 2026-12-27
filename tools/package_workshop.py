@@ -268,11 +268,11 @@ def player_zip(root, content, version, zh, en):
     name = f"{MOD}-{version}.zip"
     notes = f"# 惊喜渡鸦 / SurpriseRaven {version}\n\nWindows Steam · RitsuLib {RUNTIME}\n\n{zh}\n\n{en}\n"
     if version == "0.4.9":
-        notes += ("\n联机时，每位玩家须启用同一份 0.4.9。角色围坐灯旁，获得的宠物在主人脚边播放待机动作。"
+        notes += ("\n联机时，每位玩家须启用同一份 0.4.9。"
                   "有人拾取合格遗物后，全队共用一次路灯机会。"
                   "每轮先拖动的人献祭，投入者可以领取产物或放弃优先。其他队友都表态后，多人想要时按宝箱规则猜拳。"
                   "原件只归投入者，额外三选一只发一件。投入者断线 30 秒后，队友可以报名。\n"
-                  "\nUse this same 0.4.9 build on every peer. Characters pose around the lamp, and acquired pets idle at their owner's feet. "
+                  "\nUse this same 0.4.9 build on every peer. "
                   "Each qualifying pickup gives the party one shared visit. "
                   "The first player to start a drag offers a relic. They can claim the reward or pass it to their teammates. "
                   "After everyone responds, contested rewards use the chest tiebreak. Originals stay with their owner, "
