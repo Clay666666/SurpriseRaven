@@ -2,7 +2,7 @@
     "id": "SurpriseRaven",
     "name": "惊喜渡鸦 / SurpriseRaven",
     "pck_name": "SurpriseRaven",
-    "version": "0.5-beta1",
+    "version": "0.5.0-beta1",
     "author": "VibeCoding",
     "description": "将遗物献给渡鸦，试试六盏路灯下的运气。支持单人和多人共享献祭，队友可猜拳领取让出的奖励。",
     "has_dll": true,

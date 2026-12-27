@@ -10,7 +10,7 @@ The previous audio update restores the lamp after a reload and includes louder c
 
 SurpriseRaven adds a relic exchange to *Slay the Spire 2*. When you obtain a qualifying relic, a raven offers you a chance to gamble a relic you already own. It might bring back a better one, or swallow your offering.
 
-**Development build 0.5-beta1** uses the [full RitsuLib 0.6.27 Workshop package](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). One ZIP supports stable 0.111.1 and public-beta 0.115.0. This is the renamed 0.4.9-beta5 build, with both solo and shared visits. All players should use the same 0.5-beta1 build. [Compatibility and test coverage](docs/plans/v0.5-beta1.md)
+**Development build 0.5-beta1 (mod version 0.5.0-beta1)** uses the [full RitsuLib 0.6.27 Workshop package](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295). One ZIP supports stable 0.111.1 and public-beta 0.115.0. This is the renamed 0.4.9-beta5 build, with both solo and shared visits. All players should use the same 0.5-beta1 build. [Compatibility and test coverage](docs/plans/v0.5-beta1.md)
 
 **0.4.8** uses RitsuLib 0.6.16. The same DLL passed offline API and patch checks and isolated headless tests on stable 0.111.1 and public-beta 0.114.0. Manual GUI validation is pending.
 
