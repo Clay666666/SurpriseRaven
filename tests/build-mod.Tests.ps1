@@ -347,7 +347,7 @@ function Copy-Item {
     Write-TestJson $indexPath $pairs
     $files = $report.payloads[0].Files
     $assemblyVersion = [version](($manifest.version -split '[-+]', 2)[0])
-    if ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [version]"$assemblyVersion.0" }
+    while ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [version]"$assemblyVersion.0" }
     foreach ($pair in $pairs) {
         $path = Join-Path $fixtureRoot "artifacts\verification\$($pair.Directory)"
         New-Item -ItemType Directory -Path (Join-Path $path 'headless'), (Join-Path $path 'mods') -Force | Out-Null

@@ -96,7 +96,7 @@ function Assert-VerifiedBuild($Build, [string]$Index, $Game, [string]$ModId, [st
     Assert-PckReport (Join-Path $stage "assets\$ModId") (Join-Path $stage "$ModId-pck-report.json") | Out-Null
     $pairs = Get-Content -LiteralPath $Index -Raw -Encoding UTF8 | ConvertFrom-Json
     $assemblyVersion = [Version](($Version -split '[-+]', 2)[0])
-    if ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [Version]::new($assemblyVersion.Major, $assemblyVersion.Minor, $assemblyVersion.Build, 0) }
+    if ($assemblyVersion.Revision -lt 0) { $assemblyVersion = [Version]::new($assemblyVersion.Major, $assemblyVersion.Minor, [Math]::Max(0, $assemblyVersion.Build), 0) }
     # Values are the RitsuLib runtime variants selected by the loader for each host.
     $releaseTargets = [ordered]@{ '0.111.1' = '0.111.0'; '0.115.0' = '0.114.0' }
     if (-not $releaseTargets.Contains($Game.Version)) { throw 'Verified deployment requires a current release target.' }
