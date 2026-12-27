@@ -233,7 +233,7 @@ def workshop_files(template, workspace, content, version, states):
     dual = all(value == "passed" for value in states.values())
     zh_targets = "稳定版 0.111.1 / 公测版 0.114.0" if dual else "稳定版 0.111.1"
     en_targets = "stable 0.111.1 / public-beta 0.114.0" if dual else "stable 0.111.1"
-    multiplayer = tuple(map(int, version.split("."))) >= (0, 4, 9)
+    multiplayer = version == "0.4.9"
     modes = ("单人和多人", "Single-player and multiplayer") if multiplayer else ("单人", "Single-player")
     for windows, header, status in (
         ("Windows Steam", f"Windows Steam {zh_targets} · {modes[0]} · 简体中文界面 · 需要 RitsuLib {RUNTIME}", zh),

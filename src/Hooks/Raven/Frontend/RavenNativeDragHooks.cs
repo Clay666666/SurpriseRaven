@@ -16,8 +16,6 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
     private readonly Func<(long Revision, long Opportunity)> _identity;
     private readonly Action<RelicModel, Vector2, long> _submit;
     private readonly Player? _player;
-    private readonly RavenSharedDragLeaseHooks? _lease;
-    private bool _crossedThreshold;
     private readonly TextureRect _ghost = new()
     {
         Name = "RavenDragPreview", Size = new Vector2(96, 96), Visible = false,
@@ -36,14 +34,13 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
     internal Vector2 PreviewCenter => _ghost.GetGlobalTransformWithCanvas() * (_ghost.Size / 2);
 
     internal RavenNativeDragHooks(Player player, Control panel, RavenSacrificeTargetHooks target,
-        Func<bool> allowed, Action<RelicModel, Vector2, long> submit, RavenSharedDragLeaseHooks? lease = null)
+        Func<bool> allowed, Action<RelicModel, Vector2, long> submit)
         : this(panel, target, allowed,
             relic => player.Relics.Any(r => ReferenceEquals(r, relic))
-                && (lease?.CanStake(relic) ?? RavenStakeEligibilityHooks.CanStake(player, relic)),
-            () => lease?.Identity ?? (RavenServiceHooks.State.Revision, RavenServiceHooks.State.OpportunityId), submit)
+                && RavenStakeEligibilityHooks.CanStake(player, relic),
+            () => (RavenServiceHooks.State.Revision, RavenServiceHooks.State.OpportunityId), submit)
     {
         _player = player;
-        _lease = lease;
         if (_previewLayer is not null && NRun.Instance?.GlobalUi.AboveTopBarVfxContainer is { } host)
         {
             _previewLayer.GetParent()?.RemoveChild(_previewLayer);
@@ -89,7 +86,6 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
         bool available = CanUse();
         foreach (var binding in _bindings.Values) binding.SetHint(available && _eligible(binding.Model));
         if (Active && !SessionValid()) Cancel();
-        if (Active && _crossedThreshold && !Dragging && _lease?.Granted == true) ShowPreview();
         _target.SetState(available, available && Dragging && _target.HitGlobal(_panel.GetGlobalMousePosition()));
         if (Dragging) PositionPreview(_panel.GetGlobalMousePosition());
     }
@@ -115,23 +111,20 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
         if (!SessionValid()) { Cancel(); return; }
         if (input is InputEventMouseMotion motion)
         {
-            if (!_crossedThreshold && motion.GlobalPosition.DistanceTo(_pressedAt) > Threshold)
+            if (!Dragging && motion.GlobalPosition.DistanceTo(_pressedAt) > Threshold)
             {
-                _crossedThreshold = true;
                 RavenNativeDragInputHooks.ClearNativePress(source);
-                _lease?.Request(_relic!);
-                if (_lease is null || _lease.Granted) ShowPreview();
+                ShowPreview();
             }
             if (Dragging) PositionPreview(motion.GlobalPosition);
             _target.SetState(true, Dragging && _target.HitGlobal(motion.GlobalPosition));
         }
         else if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } mouse)
         {
-            bool drop = Dragging && (_lease is null || _lease.Granted) && _target.HitGlobal(mouse.GlobalPosition);
+            bool drop = Dragging && _target.HitGlobal(mouse.GlobalPosition);
             var relic = _relic!;
             long revision = _started.Revision;
-            bool dragged = _crossedThreshold;
-            if (!drop) _lease?.Cancel();
+            bool dragged = Dragging;
             Reset(clearPress: dragged || !source.GetGlobalRect().HasPoint(mouse.GlobalPosition));
             if (dragged) RavenNativeDragInputHooks.SuppressInspect(relic);
             if (drop)
@@ -145,7 +138,6 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
     internal bool Cancel()
     {
         bool active = Active;
-        if (active) _lease?.Cancel();
         if (_relic is not null && active) RavenNativeDragInputHooks.SuppressInspect(_relic);
         Reset(clearPress: true);
         return active;
@@ -155,7 +147,7 @@ internal sealed partial class RavenNativeDragHooks : IDisposable
     {
         if (clearPress && _source is not null && GodotObject.IsInstanceValid(_source))
             RavenNativeDragInputHooks.ClearNativePress(_source);
-        _source = null; _relic = null; Dragging = _crossedThreshold = false;
+        _source = null; _relic = null; Dragging = false;
         if (GodotObject.IsInstanceValid(_ghost)) _ghost.Visible = false;
         if (GodotObject.IsInstanceValid(_target)) _target.SetState(CanUse());
         if (ReferenceEquals(RavenNativeDragInputHooks.Owner, this)) RavenNativeDragInputHooks.Owner = null;

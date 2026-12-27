@@ -20,8 +20,8 @@ internal static class SinglePresentationCases
         RavenSessionHooks.Enqueue(state, 3, "room");
         var pending = new RavenPendingRound {
             SettlementVersion = RavenTransactionHooks.CurrentVersion, Outcome = RavenOutcome.Bonus,
-            StakeSnapshot = LampFixture.Relic("STAKE"), NextLights = 4,
-            Candidates = [LampFixture.Relic("A"), LampFixture.Relic("B"), LampFixture.Relic("C")]
+            StakeSnapshot = Program.Relic("STAKE"), NextLights = 4,
+            Candidates = [Program.Relic("A"), Program.Relic("B"), Program.Relic("C")]
         };
         static Task MustKeepOriginal() => throw new InvalidOperationException("Bonus original was removed again");
         Program.Check(RavenTransactionHooks.CommitAsync(state, pending, MustKeepOriginal, () => { }).GetAwaiter().GetResult(),

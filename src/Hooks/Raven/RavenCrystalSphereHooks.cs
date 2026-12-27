@@ -23,6 +23,7 @@ internal static class RavenCrystalSphereHooks
     [HarmonyPostfix]
     private static void RavenCrystalSphereFinishedPostfix(NCrystalSphereScreen __instance)
     {
+        if (!RavenServiceHooks.IsSingleplayer) return;
         MarkSettled(__instance);
         Logger.Log("[Raven] Crystal Sphere rewards settled; lamp may cover the terminal screen.");
     }

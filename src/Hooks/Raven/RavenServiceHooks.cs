@@ -26,8 +26,10 @@ public static partial class RavenServiceHooks
         Logger.Log("[Raven] Singleplayer lamp service initialized.");
     }
 
+    internal static bool AllowsLamp(NetGameType? type) => type == NetGameType.Singleplayer;
+
     public static bool IsSingleplayer => !RavenRunLifetimeHooks.CleaningUp && RunManager.Instance.IsInProgress
-        && RunManager.Instance.NetService?.Type == NetGameType.Singleplayer;
+        && AllowsLamp(RunManager.Instance.NetService?.Type);
     public static string RoomKey(Player player) =>
         $"{player.RunState.CurrentActIndex}:{player.RunState.ActFloor}:{player.RunState.BaseRoom?.Id}";
 

@@ -12,7 +12,6 @@ internal sealed partial class RavenStageHooks : Control
     private readonly Func<bool> _canInteract;
     private readonly Action<string> _playAudio;
     private readonly string? _terminal;
-    private readonly bool _shared;
     private readonly Control _canvas = new() { Name = "Canvas", Size = Design, MouseFilter = MouseFilterEnum.Ignore };
     private readonly List<RavenCandleHooks> _candles = [];
     private readonly RavenLampArtHooks _lamp = new();
@@ -24,10 +23,9 @@ internal sealed partial class RavenStageHooks : Control
     private readonly long _generation = RavenServiceHooks.Generation;
 
     internal RavenStageHooks(Player player, string? terminal, Func<bool>? canInteract = null,
-        Action<string>? playAudio = null, bool shared = false)
+        Action<string>? playAudio = null)
     {
         _player = player;
-        _shared = shared;
         _canInteract = canInteract ?? (() => true);
         _playAudio = playAudio ?? RavenAudioHooks.Play;
         _rewards = new RavenRewardsHooks(player.RunState) { CanInteract = _canInteract };
@@ -62,14 +60,14 @@ internal sealed partial class RavenStageHooks : Control
         AddChild(_canvas);
         AddChild(Hud);
         Hud.ExitRequested += () => ExitRequested?.Invoke();
-        if (!shared) _rewards.PickupRequested += Pickup;
+        _rewards.PickupRequested += Pickup;
         _bird.ReducedMotion = RavenMotionPrefsHooks.Reduced;
         if (Engine.GetMainLoop() is SceneTree tree)
         {
             tree.ProcessFrame += Tick;
             _subscribed = true;
         }
-        if (!shared) Sync();
+        Sync();
     }
 
     internal event Action? ExitRequested;
@@ -87,7 +85,7 @@ internal sealed partial class RavenStageHooks : Control
     internal void OnShown()
     {
         _bird.ReducedMotion = RavenMotionPrefsHooks.Reduced;
-        Hud.OnShown(!_shared);
+        Hud.OnShown();
     }
 
     internal void OnHidden()
@@ -102,14 +100,14 @@ internal sealed partial class RavenStageHooks : Control
         Hud.OnHidden();
         if (_subscribed && Engine.GetMainLoop() is SceneTree tree) tree.ProcessFrame -= Tick;
         _subscribed = false;
-        if (!_shared && _generation == RavenServiceHooks.Generation) RavenStageSession.TimelineActive = false;
+        if (_generation == RavenServiceHooks.Generation) RavenStageSession.TimelineActive = false;
         _timeline = null;
         _rewards.Clear();
     }
 
     private void Tick()
     {
-        if ((!_shared && _generation != RavenServiceHooks.Generation) || !GodotObject.IsInstanceValid(this) || !IsInsideTree()) return;
+        if (_generation != RavenServiceHooks.Generation || !GodotObject.IsInstanceValid(this) || !IsInsideTree()) return;
         double delta = Math.Min(GetProcessDeltaTime(), 0.1);
         _time += delta;
         // The page is compressed vertically below the native top bar; counter it so the art stays round.
@@ -128,8 +126,7 @@ internal sealed partial class RavenStageHooks : Control
         Hud.UpdateFlightClearance(_canvas, _bird.Motion, (float)delta);
         _rewards.Update(_time);
         if (_timeline is not null && _plan is { } plan)
-            foreach (var cue in _timeline.Advance(delta))
-                if (_shared) OnSharedCue(cue, plan); else OnCue(cue, plan);
+            foreach (var cue in _timeline.Advance(delta)) OnCue(cue, plan);
     }
 
     // Gameplay candles 0-5 follow the light count; 6-9 stay lit until the raven extinguishes all.
@@ -153,7 +150,7 @@ internal sealed partial class RavenStageHooks : Control
         }
     }
 
-    internal void ExtinguishAll(bool playSound = false)
+    private void ExtinguishAll(bool playSound = false)
     {
         bool extinguished = false;
         foreach (var candle in _candles.Where(candle => candle.Lit))

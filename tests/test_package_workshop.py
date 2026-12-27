@@ -154,6 +154,17 @@ class PackageWorkshopTests(unittest.TestCase):
         self.assertNotIn("reference unavailable", config["description"])
         self.assertIn("多人", config["changeNote"])
 
+    def test_solo_release_does_not_inherit_multiplayer_claims(self):
+        published, _ = self.package_fixture()
+        workspace = self.root / "solo-workshop"
+        pkg.workshop_files(published / "workshop", workspace, self.content, "0.5.0",
+                           {game: "passed" for game in pkg.GAMES})
+        config = pkg.checks.read_json(workspace / "workshop.json")
+        self.assertIn("Single-player", config["description"])
+        for key in ("description", "changeNote"):
+            self.assertNotIn("multiplayer", config[key].lower())
+            self.assertNotIn("多人", config[key])
+
     def test_requalification_rejects_missing_checksum_or_changed_player_bytes(self):
         previous, _ = self.package_fixture()
         manifest = previous / "SHA256SUMS.txt"

@@ -1,6 +1,5 @@
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Events.Custom.CrystalSphere;
@@ -24,21 +23,15 @@ internal static class RavenCrystalSphereProceedHooks
     internal static bool ShouldDefer(bool settled, bool blocked, bool alreadyDeferred) =>
         settled && (blocked || alreadyDeferred);
 
-    private static Player? LocalPlayer => RavenSharedNetworkHooks.IsMultiplayer
-        ? RavenSharedNetworkHooks.LocalPlayer
-        : RunManager.Instance.DebugOnlyGetState()?.Players.FirstOrDefault();
-
-    private static bool BlocksProceed => RavenSharedNetworkHooks.IsMultiplayer
-        ? RavenSharedMapGateHooks.BlockTravel
-        : RavenServiceHooks.IsSingleplayer && (RavenServiceHooks.State.HasOpportunity || RavenOverlayHooks.HasOpenPanel
-            || RavenServiceHooks.HasPendingAcquisition);
+    private static bool BlocksProceed => RavenServiceHooks.State.HasOpportunity
+        || RavenOverlayHooks.HasOpenPanel || RavenServiceHooks.HasPendingAcquisition;
 
     [HarmonyPrefix]
     private static bool RavenDeferCrystalProceed(NCrystalSphereScreen __instance, NButton _)
     {
-        if (_replaying || !RavenCrystalSphereHooks.IsSettled(__instance) || !IsLive(__instance)
-            || LocalPlayer is not { } player) return true;
-        if (RavenServiceHooks.IsSingleplayer) RavenServiceHooks.BindLivePlayer(player);
+        if (_replaying || !RavenServiceHooks.IsSingleplayer || !RavenCrystalSphereHooks.IsSettled(__instance)
+            || !IsLive(__instance) || RunManager.Instance.DebugOnlyGetState()?.Players.FirstOrDefault() is not { } player
+            || !RavenServiceHooks.BindLivePlayer(player)) return true;
         var room = RavenServiceHooks.RoomKey(player);
         bool alreadyDeferred = Request.IsPending && Request.Matches(__instance, player.RunState, room);
         if (!ShouldDefer(true, BlocksProceed, alreadyDeferred)) return true;
@@ -50,11 +43,12 @@ internal static class RavenCrystalSphereProceedHooks
     internal static bool TryResume()
     {
         if (!Request.IsPending) return false;
-        var player = LocalPlayer;
+        if (!RavenServiceHooks.IsSingleplayer) { Request.Reset(); return false; }
+        var player = RunManager.Instance.DebugOnlyGetState()?.Players.FirstOrDefault();
         var stack = NOverlayStack.Instance;
         bool safe = player is not null && !BlocksProceed
             && !RunManager.Instance.IsCleaningUp && !RunManager.Instance.IsGameOver
-            && (RavenSharedNetworkHooks.IsMultiplayer || RavenServiceHooks.CanInteract(player))
+            && RavenServiceHooks.CanInteract(player)
             && NGame.Instance?.Transition.InTransition != true
             && NModalContainer.Instance?.OpenModal is null && NCapstoneContainer.Instance?.InUse != true
             && NMapScreen.Instance?.IsOpen != true;
@@ -70,7 +64,6 @@ internal static class RavenCrystalSphereProceedHooks
     private static void Replay(NCrystalSphereScreen screen, NButton button)
     {
         RavenMapGateHooks.Reset();
-        RavenSharedMapGateHooks.DiscardMapOpen();
         _replaying = true;
         try
         {

@@ -46,8 +46,7 @@ internal sealed partial class RavenBirdMotion
         PlaceOnPerch();
     }
 
-    // A new shared snapshot can replace either half of a flight, including an
-    // in-place reduced-motion fade. It needs a visible settled pose this frame.
+    // Reset immediately even during a flight or reduced-motion fade.
     internal void ResetToPerch()
     {
         SetOfferingGaze(false);

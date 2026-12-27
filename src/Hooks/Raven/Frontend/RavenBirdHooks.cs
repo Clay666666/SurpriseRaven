@@ -27,12 +27,6 @@ internal sealed partial class RavenBirdHooks : Node2D
     internal Vector2 CarryPosition => _motion.CarryPosition;
     internal Texture2D? HeldTexture => _carry.Texture;
     internal float HeldWidth => _carry.Texture is { } icon ? icon.GetWidth() * _carryScale * _motion.Depth : 0;
-    internal void ResetToPerch()
-    {
-        _motion.ResetToPerch();
-        Carry(null);
-        QueueRedraw();
-    }
 
     internal void ForgetPointer() => _motion.ForgetPointer();
 

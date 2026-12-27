@@ -8,7 +8,7 @@ internal sealed partial class RavenStageHooks
     {
         _rewards.ShowStake(icon, from, duration, () =>
         {
-            // A queued tween may finish after a snapshot has replaced this round.
+            // A queued tween may finish after this round has ended.
             if (!ReferenceEquals(_timeline, timeline) || timeline.Finished
                 || !timeline.Swallow && timeline.Elapsed >= timeline.TimeOf(RavenCue.Landed)) return;
             _bird.Motion.SetOfferingGaze(true);

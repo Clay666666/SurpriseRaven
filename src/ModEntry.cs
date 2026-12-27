@@ -24,7 +24,6 @@ public static class ModEntry
         ModTypeDiscoveryHub.RegisterModAssembly(ModId, typeof(ModEntry).Assembly);
         RitsuLibFramework.CreateLogger(ModId).Info("RitsuLib assembly discovery registered.");
         Hooks.Raven.RavenServiceHooks.Initialize();
-        Hooks.Raven.RavenSharedNetworkHooks.Initialize();
         var harmony = new Harmony(ModId);
         harmony.PatchAll();
         Logger.Log($"[{ModName}] Mod loaded! Hooks active. Version={ReleaseVersion}, Assembly={BuildAssembly.GetName().Version}, commit={BuildCommit}, DLL={BuildAssembly.Location}");

@@ -31,11 +31,7 @@ internal static class RavenMapGateHooks
     [HarmonyPrefix]
     private static bool RavenMapOpenPrefix(NMapScreen __instance, bool isOpenedFromTopBar, ref NMapScreen __result)
     {
-        if (RavenSharedMapGateHooks.DeferMap(__instance, isOpenedFromTopBar))
-        {
-            __result = __instance;
-            return false;
-        }
+        if (!RavenServiceHooks.IsSingleplayer) return true;
         if (RunManager.Instance.DebugOnlyGetState()?.Players.FirstOrDefault() is not { } player
             || !RavenServiceHooks.BindLivePlayer(player)) return true;
         if (!ShouldDefer(RavenServiceHooks.IsSingleplayer, RavenServiceHooks.State.HasOpportunity,

@@ -178,7 +178,6 @@ try {
     CheckMember NOverlayStack field _overlays 'System.Collections.Generic.List`1<MegaCrit.Sts2.Core.Nodes.Screens.Overlays.IOverlayScreen>'
     CheckMember NClickableControl field _isPressed 'System.Boolean'
     CheckMember NClickableControl field _ignoreDragThreshold 'System.Single'
-    CheckMember NTreasureRoom field _isRelicCollectionOpen 'System.Boolean'
     $crystal = Lookup NCrystalSphereScreen
     $nativeProceed = if ($GameVersion -eq '0.111.1') { 'ProceedFromTerminalRewardsScreen' } else { 'Proceed' }
     $crystalButton = $crystal.Methods | Where-Object Name -CEQ 'OnProceedButtonPressed'
@@ -193,28 +192,6 @@ try {
         $_.Operand.Name -ceq 'ShouldProceedToNextMapPoint'
     } | ForEach-Object ToString)
     Record 'navigation' 'Rewards button checks map permission synchronously' ($proceedGate.Count -eq 1) $proceedGate
-    $resultType = Lookup RelicPickingResult
-    $playersArg = 'System.Collections.Generic.List`1<MegaCrit.Sts2.Core.Entities.Players.Player>'
-    $moveArg = 'System.Func`1<MegaCrit.Sts2.Core.Entities.TreasureRelicPicking.RelicPickingFightMove>'
-    $fightArgs = if ([version]$GameVersion -ge [version]'0.113.0') {
-        "$playersArg,MegaCrit.Sts2.Core.Models.RelicModel,System.Int32,$moveArg"
-    } else {
-        "$playersArg,MegaCrit.Sts2.Core.Models.RelicModel,$moveArg"
-    }
-    $fight = @($resultType.Methods | Where-Object {
-        $_.Name -ceq 'GenerateRelicFight' -and $_.IsPublic -and $_.IsStatic -and
-        $_.ReturnType.FullName -ceq $resultType.FullName -and (MethodArgs $_) -ceq $fightArgs
-    })
-    Record 'reflection' 'RelicPickingResult.GenerateRelicFight' ($fight.Count -eq 1) @{ arguments=$fightArgs; method=@($fight | ForEach-Object FullName) }
-    $mapSync = Lookup MapSelectionSynchronizer
-    $move = @($mapSync.Methods | Where-Object {
-        $_.Name -ceq 'MoveToMapCoord' -and !$_.IsStatic -and $_.Parameters.Count -eq 0 -and $_.ReturnType.FullName -ceq 'System.Void'
-    })
-    $mapEntry = @($mapSync.Methods | Where-Object Name -CEQ 'PlayerVotedForMapCoord')
-    $moveCalls = @($mapEntry.Body.Instructions | Where-Object {
-        $_.OpCode.Name -in 'call','callvirt' -and $_.Operand.FullName -ceq $move.FullName
-    })
-    Record 'multiplayer' 'Completed map vote reaches the gated MoveToMapCoord()' ($move.Count -eq 1 -and $moveCalls.Count -eq 1) @{ entry=$mapEntry.FullName; move=$move.FullName }
     CheckMember EventModel setter Owner 'MegaCrit.Sts2.Core.Entities.Players.Player'
     CheckMember MerchantRelicEntry setter Model 'MegaCrit.Sts2.Core.Models.RelicModel'
     CheckMember RunState setter NextRoomId 'System.Int32'

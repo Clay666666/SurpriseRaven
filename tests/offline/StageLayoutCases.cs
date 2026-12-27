@@ -1,9 +1,9 @@
 using Godot;
 using SurpriseRaven.Hooks.Raven;
 
-internal static class SharedLayoutCases
+internal static class StageLayoutCases
 {
-    private sealed record Footprint(string Subject, double Time, Rect2 Bounds, List<Rect2>? Parts = null,
+    private sealed record Footprint(string Subject, Rect2 Bounds, List<Rect2>? Parts = null,
         Vector2 Center = default, float Alpha = 0)
     {
         internal bool Intersects(Rect2 rect) => Bounds.Intersects(rect)
@@ -16,10 +16,10 @@ internal static class SharedLayoutCases
         var footprints = SampleScene();
         foreach (var size in new Vector2[] { new(1280,720), new(1920,1080), new(1680,1050),
             new(1920,1200), new(1920,1440), new(1440,1080), new(2560,1080) })
-            CheckActionPanel(size, footprints);
+            CheckStageControls(size, footprints);
     }
 
-    private static void CheckActionPanel(Vector2 size, List<Footprint> footprints)
+    private static void CheckStageControls(Vector2 size, List<Footprint> footprints)
     {
         float squash = (size.Y - 112) / size.Y;
         var canvas = RavenStageFramingHooks.Canvas(size, squash, 106);
@@ -34,17 +34,6 @@ internal static class SharedLayoutCases
         }
         var exit = toDesign * new Rect2(36, size.Y - 150, 200, 110);
         Program.Check(footprints.All(f => !f.Intersects(exit)), $"Flight and rewards clear the back button at {size}");
-        double drop = new RavenTimeline(new RavenTimings(), swallow: false, gainsLight: true).TimeOf(RavenCue.Drop);
-        foreach (float height in new[] { 64f, 132f })
-        {
-            var box = new Rect2(size.X - RavenSharedPanelHooks.ActionRight - RavenSharedPanelHooks.ActionWidth,
-                size.Y - RavenSharedPanelHooks.ActionBottom - height, RavenSharedPanelHooks.ActionWidth, height);
-            Program.Check(new Rect2(Vector2.Zero, size).Encloses(box), "Shared actions stay within the page");
-            var bounds = toDesign * box;
-            // Vote and claim controls appear only after the shared reward drop.
-            var hit = footprints.FirstOrDefault(f => (f.Subject == "Arrival" || f.Time >= drop) && f.Intersects(bounds));
-            Program.Check(hit is null, $"Flight and reward artwork clears {height}px actions at {size}: {hit}");
-        }
     }
 
     private static Rect2 Centered(Vector2 center, Vector2 size) => new(center - size / 2, size);
@@ -63,7 +52,7 @@ internal static class SharedLayoutCases
             var bounds = painter.Bounds ?? throw new Exception("Visible raven produced no artwork");
             Program.Check(new Rect2(Vector2.Zero, RavenStyleHooks.Design).Encloses(bounds),
                 $"Wings fit the visible stage during {flight} at {time:0.000}: {bounds}");
-            result.Add(new(flight, time, bounds, painter.Parts, bird.Position, bird.Alpha));
+            result.Add(new(flight, bounds, painter.Parts, bird.Position, bird.Alpha));
         }
         RavenBirdCuesHooks.Intro(bird);
         for (double t = 0; t < RavenBirdCuesHooks.IntroSeconds + 0.5; t += dt)
@@ -90,13 +79,13 @@ internal static class SharedLayoutCases
             }
             RecordBird("Round", timeline.Elapsed);
             if (carrying && bird.Visible && bird.Alpha >= 0.005f)
-                result.Add(new("Carried relic", timeline.Elapsed, Centered(bird.CarryPosition, Vector2.One * (56 * bird.Depth))));
+                result.Add(new("Carried relic", Centered(bird.CarryPosition, Vector2.One * (56 * bird.Depth))));
             if (release is not { } from) continue;
             float progress = (float)((timeline.Elapsed - drop) / timings.DropFall);
             void RecordReward(Vector2 home, int order)
             {
                 var pose = RavenRewardDeliveryHooks.Sample(from, home, progress, order, reduced: false);
-                if (pose.Opacity > 0) result.Add(new("Dropping relic", timeline.Elapsed, Centered(pose.Center, RewardSize * pose.Scale)));
+                if (pose.Opacity > 0) result.Add(new("Dropping relic", Centered(pose.Center, RewardSize * pose.Scale)));
             }
             RecordReward(RavenRewardEntryHooks.Home(1, 0, false, false), 0);
             for (int i = 0; i < RavenLayout.Slots.Length; i++) RecordReward(RavenLayout.Slots[i], i);
