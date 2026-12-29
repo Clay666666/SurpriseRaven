@@ -356,9 +356,9 @@ function Copy-Item {
         $evidencePath = Join-Path $path 'headless\headless-report.json'
         $evidence = @{
             status = 'passed'; exit_code = 0; mirror_directory = $path
-            probe = @{ display_server = 'headless'; ritsulib_version = '0.6.27.0'; mod_version = $assemblyVersion.ToString()
+            probe = @{ display_server = 'headless'; ritsulib_version = '0.6.28.0'; mod_version = $assemblyVersion.ToString()
                 release_version = $manifest.version; source_commit = $report.source_commit }
-            ritsulib = @{ status = 'passed'; version = '0.6.27'; game_version = $pair.Version; compat_target = '0.111.0'
+            ritsulib = @{ status = 'passed'; version = '0.6.28'; game_version = $pair.Version; compat_target = '0.111.0'
                 game_dll_sha256 = $targetHash; main_dll_sha256 = $files.'SurpriseRaven.dll'; main_pck_sha256 = $files.'SurpriseRaven.pck' }
         }
         Write-TestJson $evidencePath $evidence
@@ -366,13 +366,13 @@ function Copy-Item {
     $invalidEvidence = Run-Build -Extra $verifiedArgs -ShouldSucceed $false
     Assert-True ((Get-Content -LiteralPath $invalidEvidence -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') '115 must reject a 111 RitsuLib variant.'
     $evidence.ritsulib.compat_target = '0.114.0'
-    $evidence.ritsulib.version = '0.6.23'
-    $evidence.probe.ritsulib_version = '0.6.23.0'
-    Write-TestJson $evidencePath $evidence
-    $oldRuntime = Run-Build -Extra $verifiedArgs -ShouldSucceed $false
-    Assert-True ((Get-Content -LiteralPath $oldRuntime -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') 'Matching beta3 runtime and probe versions must not qualify the current build.'
     $evidence.ritsulib.version = '0.6.27'
     $evidence.probe.ritsulib_version = '0.6.27.0'
+    Write-TestJson $evidencePath $evidence
+    $oldRuntime = Run-Build -Extra $verifiedArgs -ShouldSucceed $false
+    Assert-True ((Get-Content -LiteralPath $oldRuntime -Raw) -match 'Headless evidence does not match the verified build for 0\.115\.0') 'The previous 0.5 release used 0.6.27. Reject its runtime and probe versions.'
+    $evidence.ritsulib.version = '0.6.28'
+    $evidence.probe.ritsulib_version = '0.6.28.0'
     Write-TestJson $evidencePath $evidence
     Run-Build -Extra $verifiedArgs | Out-Null
     Assert-True ((Get-FileHash -LiteralPath (Join-Path $installedMain 'SurpriseRaven.dll')).Hash -eq $files.'SurpriseRaven.dll') 'Matching 111/115 evidence must reuse the exact staged DLL.'

@@ -2,7 +2,8 @@
 
 ## 当前基线
 
-- 本地单人版为 `SurpriseRaven 0.5`（`v0.5`），保留多人版 `v0.5-beta1`，编译与运行时均为 RitsuLib `0.6.27`。[开发版兼容记录](plans/v0.5-beta1.md)
+- 本地单人版 `SurpriseRaven 0.5` 使用 RitsuLib `0.6.28`，对应标签 `v0.5+ritsulib.0.6.28`。[兼容更新](plans/v0.5-ritsulib-0628.md)
+- 保留原始单人版 `v0.5` 和多人版 `v0.5-beta1`，两者均使用 RitsuLib `0.6.27`。[原版记录](plans/v0.5-beta1.md)
 - 当前公开版本为 `SurpriseRaven 0.4.8`，使用完整工坊版 RitsuLib `0.6.16`。[公开发行与验收方案](plans/v0.4.8-github-release.md)
 - 保留恢复标签：`v0.2.0`，对应回退 SL 实验后的玩法、工具链和测试源码；双版本验收记录见 [compat-111-113.md](plans/compat-111-113.md)。
 - 开发仓库保留上游模板历史和原有 `origin`。公开源码快照与玩家发行位于 [Clay666666/SurpriseRaven](https://github.com/Clay666666/SurpriseRaven)，默认分支为 `main`。

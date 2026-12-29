@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-VERSION = "0.6.27"
+VERSION = "0.6.28"
 LEGACY_VERSION = "0.6.16"
 # Archived builds that shared the 111.1 host before the switch to RPAK.
 ZIP_BUILDS = {"0.4.8", "0.4.9", "0.4.9-beta1", "0.4.9-beta2"}
@@ -33,8 +33,8 @@ GAME_TARGETS = {
 # Pin the Workshop loader and module list as well as the RPAK. Otherwise a
 # partial update could pass with the previous manifest and all its old DLLs.
 WORKSHOP_SHA256 = {
-    "STS2-RitsuLib.dll": "e11b293990b1d2dc0b5a97aee042290fe85f3c8b000ad3fa6baa945e1c06a271",
-    "ritsulib-variants.manifest": "385f75cd3548eb2193445a7adf3ce095ad16fd1286ed4eb355ace28fb1aa6f62",
+    "STS2-RitsuLib.dll": "89d4530d6c37e9d59babe3ee31c33096086df4524f97ef27ac12094aca55b073",
+    "ritsulib-variants.manifest": "af8325a02147c94ad420f2f1fd78c06cbdb42e4e20805744e8939be840261792",
     "assets.rpak": "8bb52b7bb4f9fcde97a151d38315c29e6bdb4bd147a9c6da854ad85d4c5a83ab",
 }
 DOTNET_ARRAY_MAX_LENGTH = 0x7FFFFFC7

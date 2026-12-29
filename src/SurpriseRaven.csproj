@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="STS2.RitsuLib.Compat.0.111.0" Version="[0.6.27]" IncludeAssets="compile" PrivateAssets="all" />
+    <PackageReference Include="STS2.RitsuLib.Compat.0.111.0" Version="[0.6.28]" IncludeAssets="compile" PrivateAssets="all" />
     <!-- Use the actual game assembly below instead of the transitive package. -->
     <PackageReference Include="GodotSharp" Version="[4.5.1]" ExcludeAssets="all" PrivateAssets="all" />
   </ItemGroup>

@@ -48,9 +48,9 @@ Assert-Test ($info.EnvironmentVariables['APPDATA'] -eq $isolated.APPDATA -and $e
 Assert-Test ($info.EnvironmentVariables['STS2_SURPRISE_RAVEN_HEADLESS_TEST'] -eq '1') 'The test probe must be enabled only for the child.'
 Assert-Test ($info.EnvironmentVariables['STS2_SURPRISE_RAVEN_TEST_ROOT'] -eq $mirror) 'The probe must receive the expected isolation root.'
 
-$probe = @{ status = 'passed'; mod_id = 'SurpriseRaven'; display_server = 'headless'; ritsulib_version = '0.6.27.0'; data_directory = Join-Path $isolated.APPDATA 'SlayTheSpire2'; cache_directory = $isolated.LOCALAPPDATA }
+$probe = @{ status = 'passed'; mod_id = 'SurpriseRaven'; display_server = 'headless'; ritsulib_version = '0.6.28.0'; data_directory = Join-Path $isolated.APPDATA 'SlayTheSpire2'; cache_directory = $isolated.LOCALAPPDATA }
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-$runtimeEvidence = @{ status = 'passed'; version = '0.6.27'; game_version = '0.111.1'; compat_target = '0.111.0' }
+$runtimeEvidence = @{ status = 'passed'; version = '0.6.28'; game_version = '0.111.1'; compat_target = '0.111.0' }
 $displayName = (Get-Content -LiteralPath (Join-Path $repositoryRoot 'src\SurpriseRaven.json') -Raw -Encoding UTF8 | ConvertFrom-Json).name
 $initializationLog = "Finished mod initialization for 'RitsuLib' (STS2-RitsuLib).`nFinished mod initialization for '$displayName' (SurpriseRaven).`nRITSULIB_HEADLESS_PROBE_OK`nRAVEN_HEADLESS_TESTS_OK"
 $abiMessage = '(highest compatible ABI <= host; expected when newer game versions remain ABI-compatible).'
@@ -72,14 +72,14 @@ $successLog = "[RitsuLib.Loader] Host=v0.115.0; selected API compat baseline=0.1
 Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence | Out-Null
 Expect-Failure { Assert-HeadlessResult $successLog.Replace('0.114.0+', '0.111.0+') 0 $mirror $runtimeEvidence } 'A wrong compatibility runtime must fail even with the correct library version.'
 Expect-Failure { Assert-HeadlessResult $successLog.Replace('0.114.0+', '0.114.0') 0 $mirror $runtimeEvidence } 'A fallback baseline must include the loader compatibility marker.'
-$probe.ritsulib_version = '0.6.23.0'
-Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'Loaded 0.6.23 must fail even with a successful 0.6.27 preflight.'
 $probe.ritsulib_version = '0.6.27.0'
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
-$runtimeEvidence.version = '0.6.23'
-Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A 0.6.23 preflight must fail even when the probe loaded 0.6.27.'
+Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'Loaded 0.6.27 must fail even with a successful 0.6.28 preflight.'
+$probe.ritsulib_version = '0.6.28.0'
+Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe
 $runtimeEvidence.version = '0.6.27'
+Expect-Failure { Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence } 'A 0.6.27 preflight must fail even when the probe loaded 0.6.28.'
+$runtimeEvidence.version = '0.6.28'
 Assert-HeadlessResult $successLog 0 $mirror $runtimeEvidence | Out-Null
 $probe.display_server = 'windows'
 Write-HeadlessJson (Join-Path $mirror 'headless-probe.json') $probe

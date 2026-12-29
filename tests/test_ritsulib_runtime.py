@@ -144,8 +144,8 @@ class RuntimeValidationTests(unittest.TestCase):
         completed, report = self.run_cli("--payload", str(self.payload))
         self.assertEqual(completed.returncode, 1)
         self.assertEqual(report["version"], "0.6.16")
-        self.assertEqual(report["expected_version"], "0.6.27")
-        self.assertIn("Expected STS2-RitsuLib 0.6.27", report["error"])
+        self.assertEqual(report["expected_version"], "0.6.28")
+        self.assertIn("Expected STS2-RitsuLib 0.6.28", report["error"])
 
     def test_current_build_cannot_use_legacy_game_targets(self):
         self.manifest["version"] = CURRENT_MOD_VERSION
@@ -156,21 +156,24 @@ class RuntimeValidationTests(unittest.TestCase):
                 with self.assertRaisesRegex(checker.ValidationError, "not verified for game"):
                     checker.validate(self.runtime, self.game, self.payload)
 
-    def test_beta3_runtime_rejected_on_both_hosts(self):
-        write_json(self.runtime / "mod_manifest.json",
-                   {"id": "STS2-RitsuLib", "version": "0.6.23", "has_dll": True})
-        for release in ("0.111.1", "0.115.0"):
-            with self.subTest(release=release):
-                write_json(self.game / "release_info.json", {"version": f"v{release}"})
-                with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib 0.6.27"):
-                    checker.validate(self.runtime, self.game)
+    def test_older_rpak_runtimes_rejected_on_both_hosts(self):
+        self.manifest["version"] = CURRENT_MOD_VERSION
+        self.save_payload()
+        for runtime in ("0.6.23", "0.6.27"):
+            write_json(self.runtime / "mod_manifest.json",
+                       {"id": "STS2-RitsuLib", "version": runtime, "has_dll": True})
+            for release in ("0.111.1", "0.115.0"):
+                with self.subTest(runtime=runtime, release=release):
+                    write_json(self.game / "release_info.json", {"version": f"v{release}"})
+                    with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib 0.6.28"):
+                        checker.validate(self.runtime, self.game, self.payload)
 
     def test_115_requires_new_runtime_and_rpak_even_if_zip_is_present(self):
         write_json(self.game / "release_info.json", {"version": "v0.115.0"})
-        with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib 0.6.27"):
+        with self.assertRaisesRegex(checker.ValidationError, "Expected STS2-RitsuLib 0.6.28"):
             checker.validate(self.runtime, self.game)
         write_json(self.runtime / "mod_manifest.json",
-                   {"id": "STS2-RitsuLib", "version": "0.6.27", "has_dll": True})
+                   {"id": "STS2-RitsuLib", "version": "0.6.28", "has_dll": True})
         with self.assertRaisesRegex(checker.ValidationError, "assets.rpak"):
             checker.validate(self.runtime, self.game)
 
@@ -178,7 +181,7 @@ class RuntimeValidationTests(unittest.TestCase):
         self.manifest["version"] = CURRENT_MOD_VERSION
         self.save_payload()
         write_json(self.runtime / "mod_manifest.json",
-                   {"id": "STS2-RitsuLib", "version": "0.6.27", "has_dll": True})
+                   {"id": "STS2-RitsuLib", "version": "0.6.28", "has_dll": True})
         path = self.runtime / "assets.rpak"
         pack = make_rpak(b"images/raw.png", b"compressed")
         path.write_bytes(pack)
@@ -189,7 +192,7 @@ class RuntimeValidationTests(unittest.TestCase):
                 result = checker.validate(self.runtime, self.game, self.payload)
                 self.assertEqual(result["game_api"], release)
                 self.assertEqual(result["compat_target"], variant)
-                self.assertEqual(result["version"], "0.6.27")
+                self.assertEqual(result["version"], "0.6.28")
                 self.assertEqual(result["assets_entries"], 2)
                 self.assertEqual(result["assets_file"], "assets.rpak")
             for name in ("STS2-RitsuLib.dll", "ritsulib-variants.manifest", "assets.rpak"):
@@ -245,7 +248,7 @@ class RuntimeValidationTests(unittest.TestCase):
         self.variant_manifest["variants"] = [branch for branch in self.variant_manifest["variants"]
                                              if branch["compatTarget"] != "0.114.0"]
         self.save_variants()
-        for release, version in [("0.114.0", "0.6.16"), ("0.115.0", "0.6.27")]:
+        for release, version in [("0.114.0", "0.6.16"), ("0.115.0", "0.6.28")]:
             write_json(self.game / "release_info.json", {"version": f"v{release}"})
             write_json(self.runtime / "mod_manifest.json",
                        {"id": "STS2-RitsuLib", "version": version, "has_dll": True})

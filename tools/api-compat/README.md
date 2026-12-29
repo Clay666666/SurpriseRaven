@@ -17,7 +17,7 @@ tools\dotnet\dotnet.exe tools\api-compat\bin\Release\net10.0\ApiCompat.dll `
   --reference '<RitsuLib>\shared\STS2-RitsuLib.Settings.dll'
 ```
 
-Run once per target against the **same Mod DLL**. Use Workshop RitsuLib 0.6.27 with the `0.111.0` variant on stable 0.111.1 and the `0.114.0` variant on beta 0.115.0. Always take the game assemblies from the matching host. `Audit-RavenTargets.ps1` also compares the runtime assembly version referenced by the Mod with the selected Workshop DLL and checks the save import and export methods used via reflection.
+Run once per target against the **same Mod DLL**. Use Workshop RitsuLib 0.6.28 with the `0.111.0` variant on stable 0.111.1 and the `0.114.0` variant on beta 0.115.0. Always take the game assemblies from the matching host. `Audit-RavenTargets.ps1` also compares the runtime assembly version referenced by the Mod with the selected Workshop DLL and checks the save import and export methods used via reflection.
 
 Default scopes are `sts2` and `STS2-RitsuLib*`. Repeated `--scope` arguments replace those defaults. JSON output records the checked DLL and dependency hashes, assembly versions, checked counts, and missing types or members. Exit code `0` means compatible metadata, `1` means a missing type or member, and `2` indicates invalid input or unreadable metadata. Missing scoped dependencies, duplicate assembly names from different paths and empty checks fail.
 
