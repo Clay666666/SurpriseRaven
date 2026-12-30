@@ -4,7 +4,7 @@
 
 - 本地单人版 `SurpriseRaven 0.5` 使用 RitsuLib `0.6.28`，对应标签 `v0.5+ritsulib.0.6.28`。[兼容更新](plans/v0.5-ritsulib-0628.md)
 - 保留原始单人版 `v0.5` 和多人版 `v0.5-beta1`，两者均使用 RitsuLib `0.6.27`。[原版记录](plans/v0.5-beta1.md)
-- 当前公开版本为 `SurpriseRaven 0.4.8`，使用完整工坊版 RitsuLib `0.6.16`。[公开发行与验收方案](plans/v0.4.8-github-release.md)
+- GitHub 公开发行版为 `SurpriseRaven 0.5`，标签 `v0.5.0`。玩家包与 Steam 版共用同一构建。[发行与校验](plans/v0.5-github-release.md)
 - 保留恢复标签：`v0.2.0`，对应回退 SL 实验后的玩法、工具链和测试源码；双版本验收记录见 [compat-111-113.md](plans/compat-111-113.md)。
 - 开发仓库保留上游模板历史和原有 `origin`。公开源码快照与玩家发行位于 [Clay666666/SurpriseRaven](https://github.com/Clay666666/SurpriseRaven)，默认分支为 `main`。
 - 0.3.1 的同一主 Mod 产物已通过 111/113 构建、静态 API 和隔离 headless 验证，真实 GUI 验收仍由用户完成。Git 标签不等于 GUI 验收通过。

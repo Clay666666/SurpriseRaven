@@ -4,23 +4,15 @@
 
 惊喜渡鸦是《杀戮尖塔 2》的遗物献祭 Mod。捡到符合条件的遗物后，渡鸦会在当前房间亮起路灯。你可以赌一件已有的遗物，试试能否换来更高稀有度的奖励，也可能被渡鸦一口吞掉。
 
-**0.5 单人版（Mod 版本号 0.5.0）** 适用于稳定版 0.111.1 和公测版 0.115.0，使用 [RitsuLib 0.6.28 工坊完整版](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)。多人对局不会触发路灯。需要共享献祭的玩家请使用保留的 `v0.5-beta1`。[版本记录](docs/plans/v0.5-ritsulib-0628.md)
+**0.5 单人版（游戏内版本 0.5.0）** 更新了路灯场景，新增渡鸦动作，修复水晶球领奖问题。献祭概率和单人存档键保持不变。多人对局不会触发路灯。
 
-**0.4.7** 的渡鸦会随鼠标移动视线。宝箱房或精英房的最后一次路灯机会被吞噬后，同层读档会回到十支蜡烛全灭的结束页。左上角说明框会随遗物栏换行调整位置。
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842780794) · [玩家安装包（ZIP）](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.5.0/SurpriseRaven-0.5.zip) · [发布说明与校验值](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.5.0)
 
-**此前的读档更新** 支持已领完奖励的普通战斗、精英战斗和已结清的宝箱。在玻璃眼珠或海玻璃的选牌界面 SL，会回到灯下领取前，保留投入和本轮候选，可以换选。商店、事件、营火、Boss、仍有待领奖励的房间，以及缺少匹配记录的旧档，沿用原版房间检查点。
+## 安装与升级（0.5）
 
-**此前的音效更新** 修复保存并重载后路灯无法重开，增强点灯音效。离线试听页可对照全部声音场景。
+工坊订阅和手动安装任选一种，只启用一份惊喜渡鸦。以下为手动安装步骤。
 
-**0.4.8** 使用 RitsuLib 0.6.16。同一份 DLL 已通过稳定版 0.111.1 和公开测试版 0.114.0 的静态检查与隔离 headless 测试，待用户 GUI 验收。
-
-**0.4.9-beta2** 中，渡鸦叼着献祭遗物渐隐离场，带着奖励以交接时的大小渐显。它会沿灯冠踢两步正步，腿骨保持固定长度。抓杆时宽掌和短趾扣住铜沿，踢到最高点时掌面展开稍停，然后转身走回原位。两次短跳后，它会扬头张喙，在最大开度停顿后闭合。运行 `tools/preview-raven.ps1` 可在旧版路灯的星空构图下逐帧回放。[场景与动作验收](docs/plans/raven-beta2-feet-and-reference-sky.md)
-
-**已发布版本 0.4.8**　[玩家安装包（ZIP）](https://github.com/Clay666666/SurpriseRaven/releases/download/v0.4.8/SurpriseRaven-0.4.8.zip) · [发布说明与校验值](https://github.com/Clay666666/SurpriseRaven/releases/tag/v0.4.8)
-
-## 安装与升级（0.4.8）
-
-1. 准备 Windows Steam 版《杀戮尖塔 2》**稳定版 0.111.1 或公开测试版 0.114.0**。两个版本使用同一份玩家包。订阅并启用完整工坊版 **RitsuLib 0.6.16**，等待 Steam 下载完成。[RitsuLib 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
+1. 准备 Windows Steam 版《杀戮尖塔 2》**稳定版 0.111.1 或公开测试版 0.115.0**。两个版本使用同一份玩家包。订阅并启用完整工坊版 **RitsuLib 0.6.28**，等待 Steam 下载完成。[RitsuLib 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3747602295)
 2. 关闭游戏。在 Steam 库中右键游戏，选择「管理」→「浏览本地文件」，打开游戏安装目录。若装过开发版渡鸦路灯，将旧的 `mods/Sts2ModScaffold/` 文件夹移到 `mods` 目录之外，再安装新版。可以保留旧目录作为备份。已有单人存档中的渡鸦进度沿用原保存键。
 3. 将玩家 ZIP 中的 `mods` 文件夹解压到游戏安装目录，合并同名目录。确认磁盘上的层级如下。GitHub 的「Source code」归档供开发者使用。
 4. 通过 Steam 以启用 Mod 的方式启动游戏，确认 RitsuLib 和惊喜渡鸦均已启用。开始或继续单人游戏即可。Mod 界面文字为简体中文。
@@ -45,9 +37,9 @@ Slay the Spire 2/
 
 | 遇到的问题 | 检查方法 |
 | --- | --- |
-| 下载的 ZIP 里只有源码，找不到 DLL 或 PCK | 使用发行页 Assets 中的 SurpriseRaven-0.4.8.zip 玩家包。 |
+| 下载的 ZIP 里只有源码，找不到 DLL 或 PCK | 使用发行页 Assets 中的 SurpriseRaven-0.5.zip 玩家包。 |
 | Mod 列表里没有惊喜渡鸦 | 查找 `mods/SurpriseRaven/SurpriseRaven.json`。同一层应有 DLL 和 PCK。若多解压了一层 ZIP 名或 `mods`，把 `SurpriseRaven` 文件夹移到游戏的 `mods` 直属目录。 |
-| 依赖缺失或进游戏时报加载错误 | 查看游戏版本，确认完整工坊版 RitsuLib 0.6.16 已安装并启用。Mod 清单里的依赖 ID 是 `STS2-RitsuLib`。若从开发版升级，同时检查旧目录已移出。 |
+| 依赖缺失或进游戏时报加载错误 | 查看游戏版本，确认完整工坊版 RitsuLib 0.6.28 已安装并启用。Mod 清单里的依赖 ID 是 `STS2-RitsuLib`。若从开发版升级，同时检查旧目录已移出。 |
 | 获得遗物后没有弹出路灯 | 先确认遗物稀有度符合条件，并完成当前的战斗、宝箱或奖励选择。确认当前是单人对局。需要定位问题时，可在游戏用户数据目录的 `logs/mod_log.txt` 搜索 `Hooks active` 和 `[Raven]`，并对照同目录的 `godot.log`。 |
 
 ## 开发与素材
